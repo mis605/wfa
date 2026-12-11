@@ -2,7 +2,7 @@
 // SW.JS - Service Worker (PWA)
 // ============================================================
 
-const CACHE_NAME = 'absen-wfa-v2.9';
+const CACHE_NAME = 'absen-wfa-v3.0';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -14,7 +14,6 @@ const STATIC_ASSETS = [
   './js/app.js',
   './js/msal-browser.min.js',
   './manifest.json',
-  './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',
   // Google Fonts

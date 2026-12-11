@@ -13,12 +13,12 @@
   <meta name="mobile-web-app-capable" content="yes">
   
   <!-- Icons -->
-  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="manifest" href="manifest.json">
   
   <!-- Stylesheet -->
-  <link rel="stylesheet" href="css/style.css?v=2.8">
+  <link rel="stylesheet" href="css/style.css?v=3.0">
   
   <!-- MSAL.js -->
   <script src="js/msal-browser.min.js"></script>
@@ -40,7 +40,9 @@
 
   <!-- ========== VIEW: LOGIN ========== -->
   <div id="view-login" class="hidden">
-    <div class="login-logo" aria-hidden="true">🏢</div>
+    <div class="login-logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="1"/><path d="M9 22v-4a3 3 0 0 1 6 0v4"/><path d="M9 7h.01M15 7h.01M9 11h.01M15 11h.01"/></svg>
+    </div>
     <h1 class="login-title">AttendHQ</h1>
     <p class="login-subtitle">Sistem Presensi Head Office</p>
     <p class="company-name" id="company-name">PT. GOS INDORAYA</p>
@@ -72,15 +74,15 @@
         <span class="topbar__logo">Attend<span>HQ</span></span>
         <nav class="topbar-nav" id="topbar-nav" aria-label="Navigasi Desktop">
           <button class="topbar-nav__item topbar-nav__item--active" data-nav="calendar">
-            <span class="topbar-nav__icon">📅</span>
+            <span class="topbar-nav__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="1em" height="1em" style="vertical-align:-0.125em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>
             <span>Kalender</span>
           </button>
           <button class="topbar-nav__item" data-nav="absen">
-            <span class="topbar-nav__icon">🕒</span>
+            <span class="topbar-nav__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="1em" height="1em" style="vertical-align:-0.125em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></span>
             <span>Absen</span>
           </button>
           <button class="topbar-nav__item" data-nav="request">
-            <span class="topbar-nav__icon">✍️</span>
+            <span class="topbar-nav__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="1em" height="1em" style="vertical-align:-0.125em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>
             <span>Request</span>
           </button>
         </nav>
@@ -95,11 +97,11 @@
             </div>
             <div class="user-dropdown__divider"></div>
             <button class="user-dropdown__item" id="btn-menu-tim">
-              <span>👥</span> Kelola Tim Saya
+              <span aria-hidden="true"><svg viewBox="0 0 24 24" width="1em" height="1em" style="vertical-align:-0.15em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="3.2"/><path d="M2.5 20c0-3.3 2.9-5.6 6.5-5.6s6.5 2.3 6.5 5.6"/><circle cx="18" cy="8.5" r="2.3"/><path d="M16 14.6c2.7.4 5 2 5 5.4"/></svg></span> Kelola Tim Saya
             </button>
             <div class="user-dropdown__divider"></div>
             <button class="user-dropdown__item user-dropdown__item--danger" id="btn-menu-logout">
-              <span>🚪</span> Keluar
+              <span aria-hidden="true"><svg viewBox="0 0 24 24" width="1em" height="1em" style="vertical-align:-0.15em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></span> Keluar
             </button>
           </div>
         </div>
@@ -162,21 +164,21 @@
             <label class="tipe-radio" id="label-wfo">
               <input type="radio" name="tipe-absen" value="WFO" id="radio-wfo">
               <span class="tipe-radio__box">
-                <span class="tipe-radio__icon">🏢</span>
+                <span class="tipe-radio__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="1"/><path d="M9 22v-4a3 3 0 0 1 6 0v4"/><path d="M9 7h.01M15 7h.01M9 11h.01M15 11h.01"/></svg></span>
                 <span class="tipe-radio__text">WFO</span>
               </span>
             </label>
             <label class="tipe-radio" id="label-wfa">
               <input type="radio" name="tipe-absen" value="WFA" id="radio-wfa">
               <span class="tipe-radio__box">
-                <span class="tipe-radio__icon">🏠</span>
+                <span class="tipe-radio__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg></span>
                 <span class="tipe-radio__text">WFA</span>
               </span>
             </label>
             <label class="tipe-radio" id="label-visit">
               <input type="radio" name="tipe-absen" value="Visit" id="radio-visit">
               <span class="tipe-radio__box">
-                <span class="tipe-radio__icon">🚗</span>
+                <span class="tipe-radio__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13l1.5-4.5A2 2 0 0 1 6.4 7h11.2a2 2 0 0 1 1.9 1.5L21 13"/><rect x="2" y="13" width="20" height="6" rx="1.5"/><circle cx="7" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg></span>
                 <span class="tipe-radio__text">Visit</span>
               </span>
             </label>
@@ -215,14 +217,14 @@
           <!-- Tombol Absen -->
           <div class="absen-btns">
             <button class="btn-absen btn-absen--masuk" id="btn-absen-masuk">
-              <span class="btn-absen__icon">🟢</span>
+              <span class="btn-absen__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="0.55em" height="0.55em"><circle cx="12" cy="12" r="10" fill="var(--green)"/></svg></span>
               <span>Absen Masuk</span>
-              <span class="btn-absen__time" id="info-jam-masuk">07:00–10:00</span>
+              <span class="btn-absen__time" id="info-jam-masuk">Jam masuk fleksibel</span>
             </button>
             <button class="btn-absen btn-absen--keluar btn--disabled" id="btn-absen-keluar" disabled>
-              <span class="btn-absen__icon">🔴</span>
+              <span class="btn-absen__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="0.55em" height="0.55em"><circle cx="12" cy="12" r="10" fill="var(--red)"/></svg></span>
               <span>Absen Keluar</span>
-              <span class="btn-absen__time" id="info-jam-keluar">16:00–20:00</span>
+              <span class="btn-absen__time" id="info-jam-keluar">Min. jam kerja</span>
             </button>
           </div>
         </div>
@@ -245,14 +247,14 @@
             <label class="tipe-radio" id="label-req-wfa">
               <input type="radio" name="tipe-request" value="WFA" id="radio-req-wfa" checked>
               <span class="tipe-radio__box">
-                <span class="tipe-radio__icon">🏠</span>
+                <span class="tipe-radio__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg></span>
                 <span class="tipe-radio__text">WFA</span>
               </span>
             </label>
             <label class="tipe-radio" id="label-req-visit">
               <input type="radio" name="tipe-request" value="Visit" id="radio-req-visit">
               <span class="tipe-radio__box">
-                <span class="tipe-radio__icon">🚗</span>
+                <span class="tipe-radio__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13l1.5-4.5A2 2 0 0 1 6.4 7h11.2a2 2 0 0 1 1.9 1.5L21 13"/><rect x="2" y="13" width="20" height="6" rx="1.5"/><circle cx="7" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg></span>
                 <span class="tipe-radio__text">Visit</span>
               </span>
             </label>
@@ -354,15 +356,15 @@
     <!-- Bottom Navigation -->
     <nav class="bottom-nav">
       <button class="nav__item nav__item--active" data-nav="calendar">
-        <div class="nav__icon">📅</div>
+        <div class="nav__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></div>
         <span>Kalender</span>
       </button>
       <button class="nav__item" data-nav="absen">
-        <div class="nav__icon">🕒</div>
+        <div class="nav__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></div>
         <span>Absen</span>
       </button>
       <button class="nav__item" data-nav="request">
-        <div class="nav__icon">✍️</div>
+        <div class="nav__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></div>
         <span>Request</span>
       </button>
     </nav>
@@ -377,7 +379,7 @@
     <div class="modal__handle"></div>
     <div class="modal__header">
       <h2 class="modal__title" id="modal-absen-title">Konfirmasi Absen</h2>
-      <button class="btn-icon" id="btn-close-modal" aria-label="Tutup">✕</button>
+      <button class="btn-icon" id="btn-close-modal" aria-label="Tutup"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
 
     <!-- Info konfirmasi -->
@@ -413,7 +415,7 @@
   <div class="modal__sheet">
     <div class="modal__handle"></div>
     <div class="modal__header">
-      <h2 class="modal__title">⚠️ Belum Ada Pengajuan</h2>
+      <h2 class="modal__title"><svg viewBox="0 0 24 24" width="1em" height="1em" style="vertical-align:-0.15em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3L2 20h20L12 3Z"/><path d="M12 10v4M12 17h.01"/></svg> Belum Ada Pengajuan</h2>
     </div>
     <div class="info-box info-box--warning">
       <p id="belum-request-text">Anda belum memiliki pengajuan WFA yang disetujui untuk hari ini.</p>
@@ -432,7 +434,7 @@
     <div class="modal__handle"></div>
     <div class="modal__header">
       <h2 class="modal__title" id="modal-calendar-title">Detail Kehadiran</h2>
-      <button class="btn-icon" id="btn-close-calendar-modal" aria-label="Tutup">✕</button>
+      <button class="btn-icon" id="btn-close-calendar-modal" aria-label="Tutup"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     
     <div id="calendar-detail-date" style="font-size: 0.95rem; color: var(--accent); font-weight: 600; margin-bottom: 16px; font-family: var(--font-mono);">
@@ -449,8 +451,8 @@
   <div class="modal__sheet">
     <div class="modal__handle"></div>
     <div class="modal__header">
-      <h2 class="modal__title">⚠️ Pengajuan Ditolak</h2>
-      <button class="btn-icon" id="btn-close-rejected-notif" aria-label="Tutup">✕</button>
+      <h2 class="modal__title"><svg viewBox="0 0 24 24" width="1em" height="1em" style="vertical-align:-0.15em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3L2 20h20L12 3Z"/><path d="M12 10v4M12 17h.01"/></svg> Pengajuan Ditolak</h2>
+      <button class="btn-icon" id="btn-close-rejected-notif" aria-label="Tutup"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div class="info-box info-box--warning" style="margin-bottom: 12px;">
       Atasan Anda telah membatalkan/menolak pengajuan berikut:
@@ -467,8 +469,8 @@
   <div class="modal__sheet modal__sheet--tall">
     <div class="modal__handle"></div>
     <div class="modal__header">
-      <h2 class="modal__title" id="modal-tim-title">👥 Kelola Tim Saya</h2>
-      <button class="btn-icon" id="btn-close-tim" aria-label="Tutup">✕</button>
+      <h2 class="modal__title" id="modal-tim-title"><svg viewBox="0 0 24 24" width="1em" height="1em" style="vertical-align:-0.15em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="3.2"/><path d="M2.5 20c0-3.3 2.9-5.6 6.5-5.6s6.5 2.3 6.5 5.6"/><circle cx="18" cy="8.5" r="2.3"/><path d="M16 14.6c2.7.4 5 2 5 5.4"/></svg> Kelola Tim Saya</h2>
+      <button class="btn-icon" id="btn-close-tim" aria-label="Tutup"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
 
     <!-- Loading state -->
@@ -499,7 +501,7 @@
     <div class="modal__handle"></div>
     <div class="modal__header">
       <h2 class="modal__title" id="form-anggota-title">Tambah Anggota</h2>
-      <button class="btn-icon" id="btn-close-form-anggota" aria-label="Tutup">✕</button>
+      <button class="btn-icon" id="btn-close-form-anggota" aria-label="Tutup"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
 
     <div style="display:flex;flex-direction:column;gap:14px;">
@@ -558,20 +560,9 @@
 </div>
 
 <!-- ========== SCRIPTS ========== -->
-<script type="module" src="js/app.js?v=2.9"></script>
+<script type="module" src="js/app.js?v=3.0"></script>
 
 <script>
-  document.addEventListener('DOMContentLoaded', () => {
-    setTimeout(() => {
-      try {
-        const companyEl = document.getElementById('company-name');
-        if (companyEl && typeof APP_CONFIG !== 'undefined') {
-          companyEl.textContent = APP_CONFIG.namaPerusahaan;
-        }
-      } catch(e) {}
-    }, 500);
-  });
-
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js')

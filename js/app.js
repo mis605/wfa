@@ -14,6 +14,8 @@ import {
   hitungDurasi, showToast, setLoading, getTodayString
 } from './utils.js';
 
+const RADIO_ID_BY_TIPE = { WFO: 'radio-wfo', WFA: 'radio-wfa', Visit: 'radio-visit' };
+
 // ============================================================
 // STATE GLOBAL
 // ============================================================
@@ -58,11 +60,25 @@ function showView(viewName) {
       else el.classList.toggle('hidden', name !== viewName);
     }
   });
-  state.currentView = viewName;
   document.querySelectorAll('[data-nav]').forEach(el => {
     el.classList.toggle('nav__item--active', el.dataset.nav === viewName);
     el.classList.toggle('topbar-nav__item--active', el.dataset.nav === viewName);
   });
+}
+
+// Semua modal pakai animasi show/hide yang sama — satu tempat untuk keduanya
+function openModal(id) {
+  const modal = document.getElementById(id);
+  if (!modal) return;
+  modal.classList.remove('hidden');
+  modal.classList.add('modal--show');
+}
+
+function closeModal(id) {
+  const modal = document.getElementById(id);
+  if (!modal) return;
+  modal.classList.remove('modal--show');
+  setTimeout(() => modal.classList.add('hidden'), 300);
 }
 
 // ============================================================
@@ -81,7 +97,7 @@ function showFatalError(message) {
     errorEl.className = 'fatal-error-view';
     errorEl.innerHTML = `
       <div class="fatal-error-card">
-        <div class="fatal-error-icon">⚠️</div>
+        <div class="fatal-error-icon"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3L2 20h20L12 3Z"/><path d="M12 10v4M12 17h.01"/></svg></div>
         <h2 class="fatal-error-title">Terjadi Kesalahan</h2>
         <p class="fatal-error-msg" id="fatal-error-msg"></p>
         <button class="btn-primary" id="btn-fatal-reload" style="margin-top:20px;">
@@ -111,6 +127,9 @@ window.addEventListener('unhandledrejection', (event) => {
 // INISIALISASI APP
 // ============================================================
 async function initApp() {
+  const companyEl = document.getElementById('company-name');
+  if (companyEl) companyEl.textContent = APP_CONFIG.namaPerusahaan;
+
   showView('loading');
   try {
     await authService.init();
@@ -179,6 +198,12 @@ async function loadUserSession() {
 
     if (action && requestId) {
       await loadApprovalRequest(requestId, action);
+    } else if (action === 'masuk' || action === 'keluar') {
+      // Shortcut PWA "Absen Masuk/Keluar" — langsung ke tab Absen, buka konfirmasi jika tombolnya aktif
+      showView('absen');
+      await loadAbsen();
+      const btn = document.getElementById(action === 'masuk' ? 'btn-absen-masuk' : 'btn-absen-keluar');
+      if (btn && !btn.disabled) openAbsenModal(action);
     } else {
       // Default view: jika belum absen masuk hari ini -> Tab Absen, jika sudah -> Kalender
       try {
@@ -273,16 +298,11 @@ function showRejectedNotification(rejectedList) {
     `;
   }).join('');
 
-  modal.classList.remove('hidden');
-  modal.classList.add('modal--show');
+  openModal('modal-rejected-notif');
 }
 
 function closeRejectedNotif() {
-  const modal = document.getElementById('modal-rejected-notif');
-  if (modal) {
-    modal.classList.remove('modal--show');
-    setTimeout(() => modal.classList.add('hidden'), 300);
-  }
+  closeModal('modal-rejected-notif');
 
   // Update SharePoint Notified_User + localStorage saat user klik Mengerti / tutup
   const pending = state.pendingRejectedNotif;
@@ -496,13 +516,11 @@ function openCalendarDetailModal(dateStr) {
   }
 
   listEl.innerHTML = html;
-  modal.classList.remove('hidden');
-  modal.classList.add('modal--show');
+  openModal('modal-calendar-detail');
 }
 
 function closeCalendarDetailModal() {
-  const modal = document.getElementById('modal-calendar-detail');
-  if (modal) { modal.classList.remove('modal--show'); setTimeout(() => modal.classList.add('hidden'), 300); }
+  closeModal('modal-calendar-detail');
 }
 
 // ============================================================
@@ -538,7 +556,7 @@ async function loadAbsen() {
       state.absensiHariIni = absenHariIni;
       state.tipeAbsenDipilih = absenHariIni.tipe || 'WFO';
 
-      const radioId = { WFO: 'radio-wfo', WFA: 'radio-wfa', Visit: 'radio-visit' }[state.tipeAbsenDipilih];
+      const radioId = RADIO_ID_BY_TIPE[state.tipeAbsenDipilih];
       if (radioId) {
         const radioEl = document.getElementById(radioId);
         if (radioEl) radioEl.checked = true;
@@ -575,7 +593,7 @@ async function loadAbsen() {
       }
     }
 
-    const radioId = { WFO: 'radio-wfo', WFA: 'radio-wfa', Visit: 'radio-visit' }[autoTipe];
+    const radioId = RADIO_ID_BY_TIPE[autoTipe];
     if (radioId) {
       const radioEl = document.getElementById(radioId);
       if (radioEl) radioEl.checked = true;
@@ -603,7 +621,7 @@ async function onTipeAbsenChange(tipe) {
   if (state.absensiHariIni && state.absensiHariIni.tipe !== tipe) {
     showToast(`Anda sudah absen ${state.absensiHariIni.tipe} hari ini, tidak bisa ganti tipe.`, 'warning');
     // Kembalikan radio ke tipe yang benar
-    const radioId = { WFO: 'radio-wfo', WFA: 'radio-wfa', Visit: 'radio-visit' }[state.absensiHariIni.tipe];
+    const radioId = RADIO_ID_BY_TIPE[state.absensiHariIni.tipe];
     if (radioId) {
       const el = document.getElementById(radioId);
       if (el) el.checked = true;
@@ -658,17 +676,13 @@ async function onTipeAbsenChange(tipe) {
 }
 
 function openBelumRequestModal(tipe) {
-  const modal = document.getElementById('modal-belum-request');
   const text = document.getElementById('belum-request-text');
   text.textContent = `Anda belum memiliki pengajuan ${tipe} yang disetujui untuk hari ini. Ajukan terlebih dahulu melalui halaman Request.`;
-  modal.classList.remove('hidden');
-  modal.classList.add('modal--show');
+  openModal('modal-belum-request');
 }
 
 function closeBelumRequestModal() {
-  const modal = document.getElementById('modal-belum-request');
-  modal.classList.remove('modal--show');
-  setTimeout(() => modal.classList.add('hidden'), 300);
+  closeModal('modal-belum-request');
 }
 
 function renderAbsenDashboard() {
@@ -732,7 +746,6 @@ function renderAbsenDashboard() {
 // NO.9 — Modal konfirmasi dengan progress bar saat submit
 function openAbsenModal(mode) {
   state.absenMode = mode;
-  const modal = document.getElementById('modal-absen');
   const now = new Date();
   const jamStr = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
 
@@ -747,14 +760,11 @@ function openAbsenModal(mode) {
   const btn = document.getElementById('btn-submit-absen');
   if (btn) { btn.disabled = false; btn.textContent = 'Konfirmasi & Absen'; }
 
-  modal.classList.remove('hidden');
-  modal.classList.add('modal--show');
+  openModal('modal-absen');
 }
 
 function closeAbsenModal() {
-  const modal = document.getElementById('modal-absen');
-  modal.classList.remove('modal--show');
-  setTimeout(() => modal.classList.add('hidden'), 300);
+  closeModal('modal-absen');
 }
 
 async function submitAbsen() {
@@ -980,6 +990,14 @@ async function loadApprovalRequest(requestId, action) {
   try {
     const req = await graphService.getPermohonanWfaById(requestId);
     if (!req) throw new Error('Pengajuan tidak ditemukan.');
+
+    // Hanya atasan yang bersangkutan yang boleh membatalkan/menolak — cegah akses via tebak-tebak ID
+    const myEmail = (state.karyawan.email || '').toLowerCase().trim();
+    const atasanEmail = (req.emailAtasan || '').toLowerCase().trim();
+    if (!atasanEmail || myEmail !== atasanEmail) {
+      throw new Error('Anda bukan atasan dari pengajuan ini.');
+    }
+
     state.currentApprovalRequest = req;
 
     document.getElementById('app-nama').textContent = req.nama;
@@ -1067,10 +1085,7 @@ let _timState = {
 };
 
 async function openTimModal() {
-  const modal = document.getElementById('modal-tim');
-  if (!modal) return;
-  modal.classList.remove('hidden');
-  modal.classList.add('modal--show');
+  openModal('modal-tim');
 
   document.getElementById('tim-loading').classList.remove('hidden');
   document.getElementById('tim-content').classList.add('hidden');
@@ -1094,8 +1109,7 @@ async function openTimModal() {
 }
 
 function closeTimModal() {
-  const modal = document.getElementById('modal-tim');
-  if (modal) { modal.classList.remove('modal--show'); setTimeout(() => modal.classList.add('hidden'), 300); }
+  closeModal('modal-tim');
 }
 
 function renderTimList() {
@@ -1120,8 +1134,8 @@ function renderTimList() {
           <div class="tim-item__meta" title="${k.email}" style="font-family:var(--font-mono);font-size:0.68rem;">${k.email}</div>
         </div>
         <div class="tim-item__actions">
-          <button class="btn-tim-edit" data-id="${k.id}" title="Edit">✏️</button>
-          <button class="btn-tim-hapus" data-id="${k.id}" title="Hapus">🗑️</button>
+          <button class="btn-tim-edit" data-id="${k.id}" title="Edit"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+          <button class="btn-tim-hapus" data-id="${k.id}" title="Hapus"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/></svg></button>
         </div>
       </div>`;
   }).join('');
@@ -1145,7 +1159,6 @@ function renderTimList() {
 
 function openFormAnggota(mode, item = null) {
   _timState.editTarget = item;
-  const modal = document.getElementById('modal-form-anggota');
   const title = document.getElementById('form-anggota-title');
   const errEl = document.getElementById('form-anggota-error');
 
@@ -1163,8 +1176,7 @@ function openFormAnggota(mode, item = null) {
   document.getElementById('form-nip').disabled = mode === 'edit';
   document.getElementById('form-email').disabled = mode === 'edit';
 
-  modal.classList.remove('hidden');
-  modal.classList.add('modal--show');
+  openModal('modal-form-anggota');
 
   // NO.13 — Auto-generate NIK saat mode tambah (non-blocking: modal tetap buka langsung)
   if (mode === 'tambah') {
@@ -1187,8 +1199,7 @@ function openFormAnggota(mode, item = null) {
 }
 
 function closeFormAnggota() {
-  const modal = document.getElementById('modal-form-anggota');
-  if (modal) { modal.classList.remove('modal--show'); setTimeout(() => modal.classList.add('hidden'), 300); }
+  closeModal('modal-form-anggota');
   _timState.editTarget = null;
 }
 
@@ -1270,14 +1281,11 @@ async function simpanAnggota() {
 function openHapusAnggota(item) {
   _timState.hapusTarget = item;
   document.getElementById('hapus-nama-target').textContent = item.nama;
-  const modal = document.getElementById('modal-hapus-anggota');
-  modal.classList.remove('hidden');
-  modal.classList.add('modal--show');
+  openModal('modal-hapus-anggota');
 }
 
 function closeHapusAnggota() {
-  const modal = document.getElementById('modal-hapus-anggota');
-  if (modal) { modal.classList.remove('modal--show'); setTimeout(() => modal.classList.add('hidden'), 300); }
+  closeModal('modal-hapus-anggota');
   _timState.hapusTarget = null;
 }
 

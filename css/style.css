@@ -172,14 +172,15 @@ body {
   font-size: 0.75rem;
   font-weight: 700;
   color: var(--accent);
+  cursor: pointer;
   background-size: cover;
   background-position: center;
   cursor: pointer;
 }
 
 .btn-icon {
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   border-radius: var(--radius-sm);
   background: transparent;
   border: 1px solid var(--border);
@@ -1706,10 +1707,6 @@ body {
   position: relative;
 }
 
-.user-avatar {
-  cursor: pointer;
-}
-
 .user-dropdown {
   position: absolute;
   top: calc(100% + 10px);
@@ -1876,4 +1873,30 @@ body {
   color: var(--text-muted);
   font-size: 0.85rem;
   font-style: italic;
+}
+
+/* ============================================================
+   ACCESSIBILITY — focus-visible & reduced motion
+   ============================================================ */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.tipe-radio input:focus-visible + .tipe-radio__box {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

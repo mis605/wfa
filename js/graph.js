@@ -32,6 +32,15 @@ function cacheInvalidate(pattern) {
   }
 }
 
+// Field SharePoint punya penamaan tidak konsisten antar list — normalisasi di sini
+function getNip(item) {
+  return item.NIP || item.Nip || item.NRK || item.Title || '';
+}
+
+function getEmailAtasan(item) {
+  return item.Email_Atasan || item.EmailAtasan || '';
+}
+
 class GraphService {
 
   async apiFetch(url, options = {}) {
@@ -131,14 +140,6 @@ class GraphService {
     return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
   }
 
-  isWithinTimeRange(startHHMM, endHHMM) {
-    const now = new Date();
-    const cur = now.getHours() * 60 + now.getMinutes();
-    const [sh, sm] = startHHMM.split(':').map(Number);
-    const [eh, em] = endHHMM.split(':').map(Number);
-    return cur >= sh * 60 + sm && cur <= eh * 60 + em;
-  }
-
   _getMonthRange(bulan, tahun) {
     const firstDay = `${tahun}-${String(bulan).padStart(2,'0')}-01`;
     const lastDayDate = new Date(tahun, bulan, 0);
@@ -160,7 +161,7 @@ class GraphService {
       departemen: item.Departemen || '',
       jabatan: item.Jabatan || '',
       statusAktif: item.Status_Aktif || item.StatusAktif || '',
-      emailAtasan: item.Email_Atasan || item.EmailAtasan || '',
+      emailAtasan: getEmailAtasan(item),
     }));
   }
 
@@ -216,9 +217,9 @@ class GraphService {
   // ============================================================
 
   _mapAbsensiItem(item, nipAtasanMap = null) {
-    const nip = item.NIP || item.Nip || item.NRK || item.Title || '';
+    const nip = getNip(item);
     // emailAtasan: dari kolom list dulu, fallback ke lookup map karyawan
-    const emailAtasanFromList = item.Email_Atasan || item.EmailAtasan || '';
+    const emailAtasanFromList = getEmailAtasan(item);
     const emailAtasanFromMap = nipAtasanMap ? (nipAtasanMap[String(nip)] || '') : '';
     return {
       id: item.listItemId, nip, nama: item.Nama || '',
@@ -240,10 +241,7 @@ class GraphService {
       `fields/Tanggal eq '${today}'`,
       cacheKey
     );
-    const found = items.find(item => {
-      const itemNip = item.NIP || item.Nip || item.NRK || item.Title;
-      return String(itemNip) === String(nip);
-    });
+    const found = items.find(item => String(getNip(item)) === String(nip));
     return found ? this._mapAbsensiItem(found) : null;
   }
 
@@ -335,13 +333,13 @@ class GraphService {
   _mapPermohonanItem(item) {
     return {
       id: item.listItemId,
-      nip: item.NIP || item.Nip || item.NRK || item.Title || '',
+      nip: getNip(item),
       nama: item.Nama || '',
       emailUser: item.Email_User || item.EmailUser || item.Email || '',
       tanggalWfa: item.Tanggal_WFA || item.TanggalWfa || item.Tanggal || '',
       tipe: item.Tipe || 'WFA',
       status: item.Status || 'Pending',
-      emailAtasan: item.Email_Atasan || item.EmailAtasan || '',
+      emailAtasan: getEmailAtasan(item),
       catatanUser: item.Catatan_User || item.CatatanUser || item.Catatan || '',
       catatanAtasan: item.Catatan_Atasan || item.CatatanAtasan || '',
       notifiedUser: item.Notified_User || ''
@@ -396,21 +394,17 @@ class GraphService {
         datesField.split(',').map(d => d.trim()).forEach(d => {
           if (d.startsWith(prefix)) {
             result.push({
-              nip: req.NIP || req.Nip || req.NRK || req.Title || '',
+              nip: getNip(req),
               nama: req.Nama || '',
               tanggal: d,
               tipe: req.Tipe || 'WFA',
-              emailAtasan: (req.Email_Atasan || req.EmailAtasan || '').toLowerCase().trim()
+              emailAtasan: getEmailAtasan(req).toLowerCase().trim()
             });
           }
         });
       });
 
     return cacheSet(cacheKey, result);
-  }
-
-  async getApprovedWfaByBulan(bulan, tahun) {
-    return this.getApprovedRequestByBulan(bulan, tahun);
   }
 
   async tambahPermohonanWfa(data) {
