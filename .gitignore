@@ -1,1 +1,8 @@
 .agents/
+
+# Supabase / rahasia lokal
+supabase/.temp/
+supabase/.branches/
+.env
+.env.*
+node_modules/

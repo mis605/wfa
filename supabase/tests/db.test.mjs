@@ -1,0 +1,126 @@
+// Tes skema + RLS + fungsi bisnis. Jalan di Postgres WASM (pglite), tanpa Docker:  npm install && npm test
+// Peran & auth.jwt() Supabase ditiru secukupnya; migration yang dites adalah file asli di ../migrations.
+import { PGlite } from '@electric-sql/pglite';
+import { readFileSync, readdirSync } from 'node:fs';
+import test, { before } from 'node:test';
+import assert from 'node:assert/strict';
+
+const db = new PGlite();
+const mig = new URL('../migrations/', import.meta.url);
+
+before(async () => {
+  await db.exec(`
+    create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
+    create schema auth;
+    create function auth.jwt() returns jsonb language sql stable as
+      $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
+    grant usage on schema public, auth to anon, authenticated, service_role;
+    grant execute on function auth.jwt() to anon, authenticated;
+  `);
+  for (const f of readdirSync(mig).filter(f => f.endsWith('.sql')).sort())
+    await db.exec(readFileSync(new URL(f, mig), 'utf8'));
+  // a = atasan dari b,c ; x = atasan dari d ; su = superuser ; z = nonaktif
+  await db.exec(`
+    insert into karyawan (nrk, nama, email, email_atasan, aktif) values
+      ('1','A','a@t.id','su@t.id',true), ('2','B','b@t.id','a@t.id',true), ('3','C','c@t.id','a@t.id',true),
+      ('4','D','d@t.id','x@t.id',true), ('5','X','x@t.id','su@t.id',true), ('6','SU','su@t.id','',true),
+      ('7','Z','z@t.id','a@t.id',false);
+    insert into superuser values ('su@t.id');
+  `);
+});
+
+// Jalankan fn sebagai user (email) dengan peran authenticated; selalu kembali ke postgres.
+async function as(email, fn) {
+  await db.query(`select set_config('request.jwt.claims', $1, false)`, [JSON.stringify({ email })]);
+  await db.exec('set role authenticated');
+  try { return await fn(); } finally { await db.exec('reset role'); }
+}
+const q = async (sql, p) => (await db.query(sql, p)).rows;
+const nrks = async (sql) => (await q(sql)).map(r => r.nrk).sort().join(',');
+const gagal = (promise, pola) => assert.rejects(promise, pola);
+
+test('hitung_status & sisa_menit_kerja (aturan waktu)', async () => {
+  const [r] = await q(`select hitung_status('08:00') a, hitung_status('08:01') b, hitung_status('08:15') c, hitung_status('08:16') d,
+                              sisa_menit_kerja('08:00','16:30') e, sisa_menit_kerja('08:00','17:00') f, sisa_menit_kerja('08:00','17:01') g`);
+  assert.deepEqual(r, { a: 'Tepat Waktu', b: 'Terlambat Ringan', c: 'Terlambat Ringan', d: 'Terlambat', e: 30, f: 0, g: -1 });
+});
+
+test('visibilitas karyawan: diri sendiri, anak buah, rekan sejawat, superuser', async () => {
+  assert.equal(await as('b@t.id', () => nrks('select nrk from karyawan')), '2,3,7');    // diri + rekan (nonaktif tetap tampil sebagai rekan), bukan atasan/d
+  assert.equal(await as('a@t.id', () => nrks('select nrk from karyawan')), '1,2,3,5,7'); // diri + anak buah (termasuk nonaktif) + rekan sejawat (x)
+  assert.equal(await as('su@t.id', () => nrks('select nrk from karyawan')), '1,2,3,4,5,6,7');
+  assert.equal(await as('stranger@t.id', () => nrks('select nrk from karyawan')), '');   // bukan karyawan = tak lihat apa pun
+  assert.equal(await as('z@t.id', () => nrks('select nrk from karyawan')), '');          // nonaktif = tertutup
+});
+
+test('anon tidak bisa baca apa pun; authenticated tidak bisa baca outbox/superuser', async () => {
+  await db.exec('set role anon');
+  await gagal(db.query('select * from karyawan'), /permission denied/);
+  await db.exec('reset role');
+  await as('su@t.id', async () => {
+    await gagal(db.query('select * from email_outbox'), /permission denied/);
+    await gagal(db.query('select * from superuser'), /permission denied/);
+  });
+});
+
+test('tulis langsung ke absensi/permohonan ditolak; karyawan hanya oleh atasan', async () => {
+  await as('b@t.id', async () => {
+    await gagal(db.query(`insert into absensi (nrk,tanggal,jam_masuk,status) values ('2','2026-01-01','08:00','Tepat Waktu')`), /permission denied/);
+    await gagal(db.query(`update permohonan set status='Approved'`), /permission denied/);
+    await gagal(db.query(`insert into karyawan (nrk,nama,email,email_atasan) values ('9','N','n@t.id','a@t.id')`), /row-level security/);
+  });
+  await as('a@t.id', async () => {
+    await db.query(`insert into karyawan (nrk,nama,email,email_atasan) values ('9','N','n@t.id','a@t.id')`);
+    await gagal(db.query(`update karyawan set email_atasan='x@t.id' where nrk='9'`), /row-level security/); // tak boleh oper ke tim lain
+    await db.query(`update karyawan set aktif=false where nrk='9'`);                                        // nonaktifkan boleh
+  });
+});
+
+test('absen masuk/keluar', async () => {
+  await as('b@t.id', async () => {
+    const [r] = await q(`select * from absen_masuk('WFA','tes')`);
+    assert.equal(r.nrk, '2'); assert.equal(r.tipe, 'WFA'); assert.ok(r.status);
+    await gagal(db.query(`select absen_masuk('WFO')`), /sudah melakukan absen masuk/);
+    await gagal(db.query(`select absen_keluar()`), /Belum bisa absen keluar. Sisa waktu/);
+    await gagal(db.query(`select absen_masuk('Salah')`), /tidak valid|sudah melakukan/);
+  });
+  assert.equal(await as('c@t.id', () => nrks('select nrk from absensi')), '2');      // rekan melihat absen b
+  assert.equal(await as('d@t.id', () => nrks('select nrk from absensi')), '');       // tim lain tidak
+  await as('stranger@t.id', () => gagal(db.query(`select absen_masuk('WFO')`), /tidak terdaftar/));
+  await as('c@t.id', () => gagal(db.query(`select absen_keluar()`), /belum melakukan absen masuk/));
+  // jalur sukses keluar: majukan jam masuk b jadi 00:00 lalu mundurkan "sekarang" lewat fungsi murni sudah dites di atas
+  await db.exec(`update absensi set jam_masuk='00:00' where nrk='2'`);
+  const [{ s }] = await q(`select sisa_menit_kerja('00:00', date_trunc('second', now() at time zone 'Asia/Jakarta')::time) s`);
+  if (s <= 0) await as('b@t.id', async () => {
+    const [r] = await q(`select * from absen_keluar('pulang')`);
+    assert.ok(r.jam_keluar); assert.equal(r.keterangan, 'pulang');
+    await gagal(db.query(`select absen_keluar()`), /sudah melakukan absen keluar/);
+  });
+});
+
+test('permohonan: ajukan, privasi, proses oleh atasan, notifikasi', async () => {
+  let id;
+  await as('b@t.id', async () => {
+    const [r] = await q(`select * from ajukan_permohonan('WFA', array['2026-06-01','2026-06-02']::date[], 'urusan')`);
+    id = r.id; assert.equal(r.status, 'Approved'); assert.equal(r.email_atasan, 'a@t.id');
+    await gagal(db.query(`select ajukan_permohonan('WFA', '{}'::date[])`), /minimal satu tanggal/);
+  });
+  assert.equal((await q(`select count(*)::int n from email_outbox where jenis='permohonan_baru'`))[0].n, 1);
+
+  assert.equal((await as('c@t.id', () => q('select * from permohonan'))).length, 0);           // rekan tak lihat isi/catatan
+  assert.equal((await as('c@t.id', () => q('select * from permohonan_harian'))).length, 2);    // tapi lihat jadwalnya
+  assert.equal((await as('d@t.id', () => q('select * from permohonan_harian'))).length, 0);    // tim lain tidak
+  assert.equal((await as('a@t.id', () => q('select * from permohonan'))).length, 1);           // atasan lihat
+
+  await as('c@t.id', () => gagal(db.query(`select proses_permohonan($1,'Rejected')`, [id]), /bukan atasan/));
+  await as('a@t.id', async () => {
+    const [r] = await q(`select * from proses_permohonan($1,'Rejected','tidak cocok')`, [id]);
+    assert.equal(r.status, 'Rejected');
+  });
+  assert.equal((await as('b@t.id', () => q('select * from permohonan_harian'))).length, 0);    // ditolak = hilang dari kalender
+  await as('c@t.id', () => db.query(`select tandai_notified($1)`, [id]));                      // bukan pemilik: tak berefek
+  assert.equal((await q(`select notified_user from permohonan where id=$1`, [id]))[0].notified_user, false);
+  await as('b@t.id', () => db.query(`select tandai_notified($1)`, [id]));
+  assert.equal((await q(`select notified_user from permohonan where id=$1`, [id]))[0].notified_user, true);
+  assert.equal((await q(`select count(*)::int n from email_outbox where jenis='permohonan_diproses'`))[0].n, 1);
+});
