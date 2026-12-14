@@ -2,17 +2,17 @@
 // SW.JS - Service Worker (PWA)
 // ============================================================
 
-const CACHE_NAME = 'absen-wfa-v3.0';
+const CACHE_NAME = 'absen-wfa-v4.0';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './css/style.css',
   './js/config.js',
   './js/auth.js',
-  './js/graph.js',
+  './js/data.js',
   './js/utils.js',
   './js/app.js',
-  './js/msal-browser.min.js',
+  './js/supabase.min.js',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -54,13 +54,8 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   
-  // Jangan cache Microsoft Auth / Graph API requests
-  if (url.hostname.includes('microsoft') || 
-      url.hostname.includes('microsoftonline') ||
-      url.hostname.includes('graph.microsoft') ||
-      url.hostname.includes('login.microsoft')) {
-    return; // Biarkan network langsung
-  }
+  // Jangan cache request ke Supabase (auth & data)
+  if (url.hostname.endsWith('.supabase.co')) return;
   
   // Untuk asset lokal: Network-first dengan cache fallback agar update selalu diterima saat online
   if (url.origin === location.origin) {
@@ -93,17 +88,4 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   
-  // MSAL CDN: Network-first
-  if (url.hostname === 'alcdn.msauth.net') {
-    event.respondWith(
-      fetch(event.request)
-        .then(response => {
-          const cloned = response.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put(event.request, cloned));
-          return response;
-        })
-        .catch(() => caches.match(event.request))
-    );
-    return;
-  }
 });

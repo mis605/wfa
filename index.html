@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#0d0f12">
-  <meta name="description" content="Sistem Absensi Karyawan berbasis Microsoft 365">
+  <meta name="description" content="Sistem Absensi Karyawan berbasis Supabase">
   
   <!-- PWA Meta -->
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -20,8 +20,8 @@
   <!-- Stylesheet -->
   <link rel="stylesheet" href="css/style.css?v=3.0">
   
-  <!-- MSAL.js -->
-  <script src="js/msal-browser.min.js"></script>
+  <!-- Supabase JS (lokal, bypass AdBlocker) -->
+  <script src="js/supabase.min.js"></script>
 
   <title>AttendHQ</title>
 </head>
@@ -47,19 +47,20 @@
     <p class="login-subtitle">Sistem Presensi Head Office</p>
     <p class="company-name" id="company-name">PT. GOS INDORAYA</p>
 
-    <button id="btn-login" class="btn-ms-login">
-      <svg viewBox="0 0 21 21" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <rect x="1" y="1" width="9" height="9" fill="#f25022"/>
-        <rect x="11" y="1" width="9" height="9" fill="#7fba00"/>
-        <rect x="1" y="11" width="9" height="9" fill="#00a4ef"/>
-        <rect x="11" y="11" width="9" height="9" fill="#ffb900"/>
-      </svg>
-      Masuk dengan Microsoft 365
-    </button>
+    <form id="form-login" style="width:100%;max-width:340px;display:flex;flex-direction:column;gap:14px;">
+      <div class="form-group">
+        <label class="form-label" for="login-email">Email</label>
+        <input type="email" class="form-input" id="login-email" placeholder="nama@gos.co.id" autocomplete="username" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="login-password">Password</label>
+        <input type="password" class="form-input" id="login-password" autocomplete="current-password" required>
+      </div>
+      <button type="submit" id="btn-login" class="btn-primary">Masuk</button>
+    </form>
 
     <p class="login-note">
-      Gunakan akun Microsoft 365 perusahaan Anda untuk masuk.
-      Data absensi tersimpan aman di SharePoint organisasi Anda.
+      Gunakan email kantor Anda. Lupa password? Hubungi MIS.
     </p>
 
     <div id="login-error" class="error-msg hidden"></div>
@@ -514,7 +515,7 @@
         <input type="text" class="form-input" id="form-nama" placeholder="Nama Karyawan">
       </div>
       <div class="form-group">
-        <label class="form-label">Email Microsoft 365 *</label>
+        <label class="form-label">Email *</label>
         <input type="email" class="form-input" id="form-email" placeholder="nama@gos.co.id">
       </div>
       <div class="form-group">

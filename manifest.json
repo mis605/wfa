@@ -1,7 +1,7 @@
 {
   "name": "AttendHQ - Presensi Head Office",
   "short_name": "AttendHQ",
-  "description": "Sistem Presensi Head Office PT. GOS INDORAYA berbasis Microsoft 365",
+  "description": "Sistem Presensi Head Office PT. GOS INDORAYA berbasis Supabase",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

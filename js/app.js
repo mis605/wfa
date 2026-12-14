@@ -8,7 +8,7 @@
 
 import { APP_CONFIG } from './config.js';
 import authService from './auth.js';
-import graphService from './graph.js';
+import dataService from './data.js';
 import {
   formatTanggal, formatJam, formatTanggalPendek,
   hitungDurasi, showToast, setLoading, getTodayString
@@ -135,12 +135,6 @@ async function initApp() {
     await authService.init();
     if (!authService.isLoggedIn()) {
       showView('login');
-      const e = authService.redirectError;
-      if (e) {
-        const el = document.getElementById('login-error');
-        el.textContent = `Login gagal: ${e.errorCode || e.name || 'error'} — ${e.errorMessage || e.message}`;
-        el.classList.remove('hidden');
-      }
       return;
     }
     await loadUserSession();
@@ -152,14 +146,14 @@ async function initApp() {
 
 async function loadUserSession() {
   showView('loading');
-  document.getElementById('loading-text').textContent = 'Memuat profil Microsoft 365...';
+  document.getElementById('loading-text').textContent = 'Memuat profil...';
 
   try {
     state.user = await authService.getUserProfile();
 
     document.getElementById('loading-text').textContent = 'Memverifikasi data karyawan...';
     const userEmail = state.user.mail || state.user.userPrincipalName;
-    state.karyawan = await graphService.getKaryawanByEmail(userEmail);
+    state.karyawan = await dataService.getKaryawanByEmail(userEmail);
 
     if (!state.karyawan) {
       showView('login');
@@ -207,7 +201,7 @@ async function loadUserSession() {
     } else {
       // Default view: jika belum absen masuk hari ini -> Tab Absen, jika sudah -> Kalender
       try {
-        const absenHariIni = await graphService.getAbsensiHariIni(state.karyawan.nip);
+        const absenHariIni = await dataService.getAbsensiHariIni(state.karyawan.nip);
         if (!absenHariIni || !absenHariIni.jamMasuk) {
           showView('absen');
           await loadAbsen();
@@ -257,7 +251,7 @@ function getStatusClass(status) {
 async function checkRejectedRequests() {
   try {
     const userEmail = state.user.mail || state.user.userPrincipalName;
-    const requests = await graphService.getPermohonanWfa(userEmail);
+    const requests = await dataService.getPermohonanWfa(userEmail);
 
     // Ambil key dari localStorage untuk track request yang sudah dinotif
     // Semua ID dikonversi ke String untuk menghindari type mismatch (number vs string)
@@ -267,12 +261,12 @@ async function checkRejectedRequests() {
 
     const newlyRejected = requests.filter(req =>
       req.status === 'Rejected' &&
-      req.notifiedUser !== 'true' &&        // kolom SharePoint belum di-set
+      req.notifiedUser !== 'true' &&        // belum ditandai dilihat
       !alreadyNotified.includes(String(req.id))  // fallback localStorage
     );
 
     if (newlyRejected.length > 0) {
-      // Simpan ke state agar closeRejectedNotif bisa update SharePoint & localStorage
+      // Simpan ke state agar closeRejectedNotif bisa update database & localStorage
       state.pendingRejectedNotif = { notifiedKey, alreadyNotified, items: newlyRejected };
       showRejectedNotification(newlyRejected);
     }
@@ -304,7 +298,7 @@ function showRejectedNotification(rejectedList) {
 function closeRejectedNotif() {
   closeModal('modal-rejected-notif');
 
-  // Update SharePoint Notified_User + localStorage saat user klik Mengerti / tutup
+  // Tandai notified_user di database + localStorage saat user klik Mengerti / tutup
   const pending = state.pendingRejectedNotif;
   if (!pending) return;
   state.pendingRejectedNotif = null;
@@ -315,9 +309,9 @@ function closeRejectedNotif() {
   const newNotified = [...alreadyNotified, ...items.map(r => String(r.id))];
   localStorage.setItem(notifiedKey, JSON.stringify(newNotified));
 
-  // Update kolom Notified_User di SharePoint untuk setiap item — fire and forget
+  // Tandai notified_user di database untuk setiap item — fire and forget
   items.forEach(req => {
-    graphService.markNotifiedUser(req.id).catch(err =>
+    dataService.markNotifiedUser(req.id).catch(err =>
       console.warn(`Gagal update Notified_User untuk id ${req.id}:`, err.message)
     );
   });
@@ -350,31 +344,15 @@ async function loadCalendar(offset = 0) {
   container.innerHTML = '<div style="grid-column: span 7; text-align: center; padding: 24px;"><span class="spinner"></span></div>';
 
   try {
-    const userEmail = (state.karyawan.email || '').toLowerCase().trim();
-    const userManagerEmail = (state.karyawan.emailAtasan || '').toLowerCase().trim();
-    const userNip = (state.karyawan.nip || '').toLowerCase().trim();
-
-    const SUPERUSER_EMAILS = (APP_CONFIG.calendarSuperuserEmails || []).map(e => e.toLowerCase().trim());
-    const isSuperuser = SUPERUSER_EMAILS.includes(userEmail);
-
-    const isVisible = (itemManagerEmail, itemNip) => {
-      if (isSuperuser) return true;
-      const mgrEmail = (itemManagerEmail || '').toLowerCase().trim();
-      const nip = (itemNip || '').toLowerCase().trim();
-      const isSubordinate = userEmail && mgrEmail === userEmail;
-      const isSamePeer = userManagerEmail && mgrEmail === userManagerEmail && nip !== userNip;
-      const isSelf = userNip && nip === userNip;
-      return isSubordinate || isSamePeer || isSelf;
-    };
-
+    // Siapa boleh melihat siapa (diri sendiri / anak buah / rekan / superuser) dijaga RLS di database.
     const [allAbsensi, allApproved] = await Promise.all([
-      graphService.getAbsensiBulanTertentu_All(month, year),
-      graphService.getApprovedRequestByBulan(month, year)
+      dataService.getAbsensiBulanTertentu_All(month, year),
+      dataService.getApprovedRequestByBulan(month, year)
     ]);
 
-    state.calendarAbsenList = allAbsensi.filter(item => isVisible(item.emailAtasan, item.nip));
+    state.calendarAbsenList = allAbsensi;
 
-    const approvedFiltered = allApproved.filter(item => isVisible(item.emailAtasan, item.nip));
+    const approvedFiltered = allApproved;
     const todayStr = getTodayString();
 
     state.calendarPendingList = approvedFiltered.filter(req => {
@@ -549,7 +527,7 @@ async function loadAbsen() {
 
   // Cek apakah sudah absen hari ini
   try {
-    const absenHariIni = await graphService.getAbsensiHariIni(state.karyawan.nip);
+    const absenHariIni = await dataService.getAbsensiHariIni(state.karyawan.nip);
 
     if (absenHariIni) {
       // Sudah absen — auto-select tipe dan tampilkan dashboard langsung
@@ -582,7 +560,7 @@ async function loadAbsen() {
     let autoTipe = 'WFO';
 
     if (userEmail) {
-      const requests = await graphService.getPermohonanWfa(userEmail);
+      const requests = await dataService.getPermohonanWfa(userEmail);
       const approvedToday = (requests || []).find(req => {
         if (req.status !== 'Approved') return false;
         const dates = req.tanggalWfa ? req.tanggalWfa.split(',').map(d => d.trim()) : [];
@@ -640,7 +618,7 @@ async function onTipeAbsenChange(tipe) {
   statusText.textContent = 'Memeriksa...';
 
   try {
-    state.absensiHariIni = await graphService.getAbsensiHariIni(state.karyawan.nip);
+    state.absensiHariIni = await dataService.getAbsensiHariIni(state.karyawan.nip);
 
     if (tipe === 'WFO') {
       statusCard.className = 'wfa-status-card wfa-status-card--approved';
@@ -649,7 +627,7 @@ async function onTipeAbsenChange(tipe) {
       renderAbsenDashboard();
     } else {
       const todayStr = getTodayString();
-      const requests = await graphService.getPermohonanWfa(state.user.mail || state.user.userPrincipalName);
+      const requests = await dataService.getPermohonanWfa(state.user.mail || state.user.userPrincipalName);
       const approvedForToday = requests.some(req => {
         if (req.status !== 'Approved') return false;
         if ((req.tipe || 'WFA') !== tipe) return false;
@@ -793,12 +771,12 @@ async function submitAbsen() {
     };
 
     if (state.absenMode === 'masuk') {
-      const result = await graphService.absenMasuk(payload);
+      const result = await dataService.absenMasuk(payload);
       clearInterval(progressInterval);
       if (progressBar) progressBar.style.width = '100%';
       showToast(`✓ Absen masuk ${tipe} berhasil! Status: ${result.status}`, 'success');
     } else {
-      const result = await graphService.absenKeluar(payload);
+      const result = await dataService.absenKeluar(payload);
       clearInterval(progressInterval);
       if (progressBar) progressBar.style.width = '100%';
       showToast(`✓ Absen keluar berhasil! Jam: ${result.jamKeluar.substring(0, 5)}`, 'success');
@@ -808,7 +786,7 @@ async function submitAbsen() {
       closeAbsenModal();
     }, 400);
 
-    state.absensiHariIni = await graphService.getAbsensiHariIni(state.karyawan.nip);
+    state.absensiHariIni = await dataService.getAbsensiHariIni(state.karyawan.nip);
     renderAbsenDashboard();
 
   } catch (err) {
@@ -945,7 +923,7 @@ async function submitWfaRequest() {
   setLoading(btn, true);
 
   try {
-    await graphService.tambahPermohonanWfa({
+    await dataService.tambahPermohonanWfa({
       nip: state.karyawan.nip,
       nama: state.karyawan.nama,
       emailUser: state.user.mail || state.user.userPrincipalName,
@@ -988,7 +966,7 @@ async function loadApprovalRequest(requestId, action) {
   boxContent.classList.add('hidden');
 
   try {
-    const req = await graphService.getPermohonanWfaById(requestId);
+    const req = await dataService.getPermohonanWfaById(requestId);
     if (!req) throw new Error('Pengajuan tidak ditemukan.');
 
     // Hanya atasan yang bersangkutan yang boleh membatalkan/menolak — cegah akses via tebak-tebak ID
@@ -1053,7 +1031,7 @@ async function confirmApproval() {
   setLoading(btn, true);
 
   try {
-    await graphService.updateStatusPermohonanWfa(req.id, 'Rejected', catatanAtasan);
+    await dataService.updateStatusPermohonanWfa(req.id, 'Rejected', catatanAtasan);
     showToast('✓ Pengajuan berhasil dibatalkan/ditolak!', 'success');
     window.history.replaceState({}, document.title, window.location.pathname);
     showView('calendar');
@@ -1092,7 +1070,7 @@ async function openTimModal() {
 
   try {
     const myEmail = (state.karyawan.email || '').toLowerCase().trim();
-    const allKaryawan = await graphService.getAllKaryawan();
+    const allKaryawan = await dataService.getAllKaryawan();
 
     // Anggota tim = karyawan yang emailAtasan-nya adalah email user login
     _timState.list = allKaryawan.filter(k =>
@@ -1182,15 +1160,9 @@ function openFormAnggota(mode, item = null) {
   if (mode === 'tambah') {
     const nipInput = document.getElementById('form-nip');
     nipInput.placeholder = 'Memuat NIK...';
-    graphService.getAllKaryawan().then(allKaryawan => {
-      const maxNik = allKaryawan.reduce((max, k) => {
-        const num = parseInt(k.nip, 10);
-        return (!isNaN(num) && num > max) ? num : max;
-      }, 0);
+    dataService.nrkBerikutnya().then(nrk => {
       // Hanya isi jika user belum mengetik manual
-      if (!nipInput.value) {
-        nipInput.value = maxNik > 0 ? String(maxNik + 1) : '';
-      }
+      if (!nipInput.value) nipInput.value = nrk;
       nipInput.placeholder = '';
     }).catch(() => {
       nipInput.placeholder = '';
@@ -1234,15 +1206,14 @@ async function simpanAnggota() {
 
     if (_timState.editTarget) {
       // MODE EDIT
-      await graphService.updateKaryawan(_timState.editTarget.id, {
+      await dataService.updateKaryawan(_timState.editTarget.id, {
         nama, jabatan, departemen, statusAktif,
         emailAtasan: myEmail
       });
       showToast(`✓ Data ${nama} berhasil diperbarui.`, 'success');
     } else {
       // MODE TAMBAH — paksa fresh fetch sebelum cek duplikasi (mitigasi race condition antar atasan)
-      graphService.invalidateKaryawanCache();
-      const existing = await graphService.getAllKaryawan();
+      const existing = await dataService.getAllKaryawan();
       const dupNip = existing.find(k => String(k.nip) === String(nip));
       const dupEmail = existing.find(k => k.email?.toLowerCase() === email);
 
@@ -1259,7 +1230,7 @@ async function simpanAnggota() {
         return;
       }
 
-      await graphService.tambahKaryawan({
+      await dataService.tambahKaryawan({
         nip, nama, email, jabatan, departemen,
         statusAktif,
         emailAtasan: myEmail
@@ -1297,7 +1268,7 @@ async function konfirmasiHapusAnggota() {
   setLoading(btn, true);
 
   try {
-    await graphService.updateKaryawan(item.id, { statusAktif: 'Tidak Aktif' });
+    await dataService.updateKaryawan(item.id, { statusAktif: 'Tidak Aktif' });
     showToast(`${item.nama} dinonaktifkan dari daftar karyawan.`, 'success');
     closeHapusAnggota();
     await openTimModal(); // refresh
@@ -1309,15 +1280,23 @@ async function konfirmasiHapusAnggota() {
 }
 
 function bindEvents() {
-  document.getElementById('btn-login')?.addEventListener('click', async () => {
+  document.getElementById('form-login')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
     const btn = document.getElementById('btn-login');
+    const errEl = document.getElementById('login-error');
+    errEl.classList.add('hidden');
     setLoading(btn, true);
     try {
-      await authService.login();
+      await authService.login(
+        document.getElementById('login-email').value,
+        document.getElementById('login-password').value
+      );
       await loadUserSession();
     } catch (err) {
-      showToast('Login gagal: ' + err.message, 'error');
-      setLoading(btn, false, 'Masuk dengan Microsoft 365');
+      errEl.textContent = err.message;
+      errEl.classList.remove('hidden');
+    } finally {
+      setLoading(btn, false, 'Masuk');
     }
   });
 

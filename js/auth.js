@@ -1,156 +1,60 @@
 // ============================================================
-// AUTH.JS - Modul autentikasi Microsoft Identity (MSAL.js)
+// AUTH.JS - Login via Supabase Auth (email + password)
+// Magic link menyusul setelah SMTP kantor siap: cukup tambah signInWithOtp di sini.
 // ============================================================
 
-import { MSAL_CONFIG, GRAPH_SCOPES, APP_CONFIG } from './config.js';
+import { APP_CONFIG } from './config.js';
 
 class AuthService {
   constructor() {
-    this.msalInstance = null;
-    this.currentAccount = null;
+    this.client = null;
+    this.session = null;
     this.initialized = false;
-    this.redirectError = null;
-  }
-
-  // Deteksi apakah perangkat adalah HP (mobile), dipakai untuk fallback token
-  isMobileDevice() {
-    return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth < 768;
   }
 
   async init() {
     if (this.initialized) return;
-    
-    // Pastikan MSAL sudah di-load
-    if (typeof msal === 'undefined') {
-      throw new Error('MSAL.js belum dimuat. Periksa koneksi internet Anda.');
+    if (typeof supabase === 'undefined') {
+      throw new Error('Library Supabase belum dimuat. Periksa koneksi internet Anda.');
     }
-
-    this.msalInstance = new msal.PublicClientApplication(MSAL_CONFIG);
-    
-    // Handle redirect response (sangat krusial setelah loginRedirect di HP)
-    try {
-      const response = await this.msalInstance.handleRedirectPromise();
-      if (response) {
-        this.currentAccount = response.account;
-        this.msalInstance.setActiveAccount(response.account);
-      }
-    } catch (error) {
-      console.error('Error handling redirect:', error);
-      this.redirectError = error;
-    }
-
-    // Cek akun yang sudah login
-    const accounts = this.msalInstance.getAllAccounts();
-    if (accounts.length > 0) {
-      this.currentAccount = accounts[0];
-      this.msalInstance.setActiveAccount(accounts[0]);
-    }
-
+    this.client = supabase.createClient(APP_CONFIG.supabaseUrl, APP_CONFIG.supabaseKey);
+    // Sesi tersimpan di localStorage & diperbarui otomatis oleh supabase-js
+    const { data } = await this.client.auth.getSession();
+    this.session = data.session;
+    this.client.auth.onAuthStateChange((_event, session) => { this.session = session; });
     this.initialized = true;
   }
 
-  async login() {
+  async login(email, password) {
     await this.init();
-    
-    const loginRequest = {
-      scopes: GRAPH_SCOPES,
-      prompt: "select_account",
-    };
-
-    // Semua perangkat: redirect (popup sering diblokir peramban, mis. Safari/macOS)
-    await this.msalInstance.loginRedirect(loginRequest);
-    return null;
+    const { data, error } = await this.client.auth.signInWithPassword({
+      email: String(email || '').trim().toLowerCase(),
+      password: password || '',
+    });
+    if (error) {
+      throw new Error(error.message === 'Invalid login credentials' ? 'Email atau password salah.' : error.message);
+    }
+    this.session = data.session;
   }
 
   async logout() {
     await this.init();
-    
-    const logoutRequest = {
-      account: this.msalInstance.getActiveAccount(),
-      postLogoutRedirectUri: APP_CONFIG.redirectUri,
-    };
-
-    await this.msalInstance.logoutRedirect(logoutRequest);
-
-    this.currentAccount = null;
-  }
-
-  async getAccessToken() {
-    await this.init();
-    
-    const account = this.msalInstance.getActiveAccount();
-    if (!account) {
-      throw new Error('Tidak ada akun aktif. Silakan login terlebih dahulu.');
-    }
-
-    const tokenRequest = {
-      scopes: GRAPH_SCOPES,
-      account: account,
-    };
-
-    const timeoutPromise = new Promise((_, reject) => 
-      setTimeout(() => reject(new Error('MSAL Token acquisition timed out')), 6000)
-    );
-
-    try {
-      console.log('[AuthService] Attempting acquireTokenSilent...');
-      // Menggunakan Promise.race untuk mencegah hang jika iframe MSAL diblokir di HP
-      const response = await Promise.race([
-        this.msalInstance.acquireTokenSilent(tokenRequest),
-        timeoutPromise
-      ]);
-      console.log('[AuthService] acquireTokenSilent success');
-      return response.accessToken;
-    } catch (silentError) {
-      console.warn('[AuthService] Silent token retrieval failed or timed out:', silentError);
-      
-      if (this.isMobileDevice()) {
-        console.log('[AuthService] Mobile device: Redirecting to acquire token...');
-        // Di HP/mobile, jika token senyap gagal/time out, kita arahkan ke login redirect agar sesi pulih
-        await this.msalInstance.acquireTokenRedirect(tokenRequest);
-        // Kembalikan promise yang menggantung untuk memblokir eksekusi sementara halaman mengalihkan URL
-        return new Promise(() => {});
-      } else {
-        // Di laptop, lempar error agar UI menampilkan pesan dan tombol login ulang
-        throw new Error('Sesi masuk Anda telah berakhir atau memerlukan persetujuan baru. Silakan klik tombol Masuk kembali.');
-      }
-    }
+    await this.client.auth.signOut();
+    this.session = null;
   }
 
   isLoggedIn() {
-    if (!this.msalInstance) return false;
-    const accounts = this.msalInstance.getAllAccounts();
-    return accounts.length > 0;
+    return !!this.session;
   }
 
-  getCurrentUser() {
-    if (!this.msalInstance) return null;
-    return this.msalInstance.getActiveAccount();
-  }
-
+  // Bentuk sama dengan profil Graph lama ({ mail }) supaya app.js tidak perlu banyak berubah.
   async getUserProfile() {
-    const token = await this.getAccessToken();
-    const response = await fetch('https://graph.microsoft.com/v1.0/me', {
-      headers: { 'Authorization': `Bearer ${token}` }
-    });
-    
-    if (!response.ok) throw new Error('Gagal mengambil profil pengguna');
-    return response.json();
+    const email = this.session?.user?.email || '';
+    return { mail: email, userPrincipalName: email };
   }
 
   async getUserPhoto() {
-    try {
-      const token = await this.getAccessToken();
-      const response = await fetch('https://graph.microsoft.com/v1.0/me/photo/$value', {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      
-      if (!response.ok) return null;
-      const blob = await response.blob();
-      return URL.createObjectURL(blob);
-    } catch {
-      return null;
-    }
+    return null; // tidak ada foto profil (dulu dari M365); avatar memakai inisial
   }
 }
 
