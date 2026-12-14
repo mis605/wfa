@@ -1280,6 +1280,41 @@ async function konfirmasiHapusAnggota() {
 }
 
 function bindEvents() {
+  // Ganti password
+  const pwIds = ['pw-lama', 'pw-baru', 'pw-ulang'];
+  const tutupPw = () => { closeModal('modal-ganti-password'); document.getElementById('form-ganti-password').reset(); document.getElementById('pw-error').classList.add('hidden'); pwIds.forEach(id => { document.getElementById(id).type = 'password'; }); };
+  document.getElementById('btn-menu-password')?.addEventListener('click', () => {
+    document.getElementById('user-dropdown')?.classList.add('hidden');
+    openModal('modal-ganti-password');
+  });
+  document.getElementById('btn-batal-password')?.addEventListener('click', tutupPw);
+  document.getElementById('pw-tampil')?.addEventListener('change', (e) => {
+    pwIds.forEach(id => { document.getElementById(id).type = e.target.checked ? 'text' : 'password'; });
+  });
+  document.getElementById('form-ganti-password')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('btn-simpan-password');
+    const errEl = document.getElementById('pw-error');
+    errEl.classList.add('hidden');
+    const [lama, baru, ulang] = pwIds.map(id => document.getElementById(id).value);
+    if (baru !== ulang) {
+      errEl.textContent = 'Password baru dan pengulangannya tidak sama.';
+      errEl.classList.remove('hidden');
+      return;
+    }
+    setLoading(btn, true);
+    try {
+      await authService.gantiPassword(lama, baru);
+      tutupPw();
+      showToast('Password berhasil diganti.', 'success');
+    } catch (err) {
+      errEl.textContent = err.message;
+      errEl.classList.remove('hidden');
+    } finally {
+      setLoading(btn, false, 'Simpan');
+    }
+  });
+
   // Tombol lihat/sembunyikan password
   document.getElementById('btn-toggle-pw')?.addEventListener('click', (e) => {
     const input = document.getElementById('login-password');

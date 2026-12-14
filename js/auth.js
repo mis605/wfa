@@ -32,6 +32,8 @@ class AuthService {
       password: password || '',
     });
     if (error) {
+      // Catat login gagal (hanya untuk email karyawan; lihat migration login_log). Tidak menunggu hasilnya.
+      this.client.rpc('catat_login_gagal', { p_email: email, p_perangkat: navigator.userAgent });
       throw new Error(error.message === 'Invalid login credentials' ? 'Email atau password salah.' : error.message);
     }
     this.session = data.session;
@@ -39,6 +41,19 @@ class AuthService {
     this.client.rpc('catat_login', { p_perangkat: navigator.userAgent }).then(({ error: e }) => {
       if (e) console.warn('Gagal mencatat login:', e.message);
     });
+  }
+
+  // Ganti password sendiri (tanpa email): password lama diverifikasi dulu supaya HP yang ditinggal
+  // dalam keadaan login tidak bisa dipakai orang lain untuk mengganti password.
+  async gantiPassword(lama, baru) {
+    await this.init();
+    const email = this.session?.user?.email;
+    if (!email) throw new Error('Sesi berakhir. Silakan login ulang.');
+    if (String(baru).length < 8) throw new Error('Password baru minimal 8 karakter.');
+    const { error: e1 } = await this.client.auth.signInWithPassword({ email, password: lama });
+    if (e1) throw new Error('Password lama salah.');
+    const { error } = await this.client.auth.updateUser({ password: baru });
+    if (error) throw new Error(error.message);
   }
 
   async logout() {

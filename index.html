@@ -107,6 +107,9 @@
             <button class="user-dropdown__item" id="btn-menu-tim">
               <span aria-hidden="true"><svg viewBox="0 0 24 24" width="1em" height="1em" style="vertical-align:-0.15em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="3.2"/><path d="M2.5 20c0-3.3 2.9-5.6 6.5-5.6s6.5 2.3 6.5 5.6"/><circle cx="18" cy="8.5" r="2.3"/><path d="M16 14.6c2.7.4 5 2 5 5.4"/></svg></span> Kelola Tim Saya
             </button>
+            <button class="user-dropdown__item" id="btn-menu-password">
+              <span aria-hidden="true"><svg viewBox="0 0 24 24" width="1em" height="1em" style="vertical-align:-0.15em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span> Ganti Password
+            </button>
             <div class="user-dropdown__divider"></div>
             <button class="user-dropdown__item user-dropdown__item--danger" id="btn-menu-logout">
               <span aria-hidden="true"><svg viewBox="0 0 24 24" width="1em" height="1em" style="vertical-align:-0.15em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></span> Keluar
@@ -564,6 +567,38 @@
       <button class="btn-secondary" id="btn-batal-hapus" style="flex:1;">Batal</button>
       <button class="btn-primary btn--danger" id="btn-konfirmasi-hapus" style="flex:1;">Ya, Hapus</button>
     </div>
+  </div>
+</div>
+
+<!-- ========== MODAL GANTI PASSWORD ========== -->
+<div id="modal-ganti-password" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="modal__sheet">
+    <div class="modal__handle"></div>
+    <div class="modal__header">
+      <h2 class="modal__title">Ganti Password</h2>
+    </div>
+    <form id="form-ganti-password" style="display:flex;flex-direction:column;gap:14px;">
+      <div class="form-group">
+        <label class="form-label" for="pw-lama">Password lama</label>
+        <input type="password" class="form-input" id="pw-lama" autocomplete="current-password" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="pw-baru">Password baru (minimal 8 karakter)</label>
+        <input type="password" class="form-input" id="pw-baru" autocomplete="new-password" minlength="8" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="pw-ulang">Ulangi password baru</label>
+        <input type="password" class="form-input" id="pw-ulang" autocomplete="new-password" minlength="8" required>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:0.85rem;color:var(--text-muted);">
+        <input type="checkbox" id="pw-tampil"> Tampilkan password
+      </label>
+      <div id="pw-error" class="error-msg hidden"></div>
+      <div style="display:flex;gap:10px;">
+        <button type="button" class="btn-secondary" id="btn-batal-password" style="flex:1;">Batal</button>
+        <button type="submit" class="btn-primary" id="btn-simpan-password" style="flex:1;">Simpan</button>
+      </div>
+    </form>
   </div>
 </div>
 

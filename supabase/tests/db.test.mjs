@@ -131,16 +131,16 @@ test('nrk_berikutnya: melihat semua karyawan, hanya untuk karyawan aktif', async
   assert.equal((await as('stranger@t.id', () => q('select nrk_berikutnya() n')))[0].n, null);
 });
 
-test('catat_login: tercatat per pengguna, tertutup dari API', async () => {
+test('login_log: berhasil & gagal tercatat, email asing tidak, tertutup dari API', async () => {
   await as('b@t.id', () => db.query(`select catat_login('Chrome tes')`));
-  await as('c@t.id', () => db.query(`select catat_login()`));
-  const rows = await q('select email, perangkat from riwayat_login order by email');
-  assert.deepEqual(rows.map(r => r.email), ['b@t.id', 'c@t.id']);
-  await as('su@t.id', async () => {
-    await gagal(db.query('select * from login_log'), /permission denied/);
-    await gagal(db.query('select * from riwayat_login'), /permission denied/);
-  });
   await db.exec('set role anon');
+  await db.query(`select catat_login_gagal('B@T.ID ', 'Chrome tes')`);
+  await db.query(`select catat_login_gagal('b@t.id')`);        // dalam 10 detik: tidak dicatat ganda
+  await db.query(`select catat_login_gagal('asing@x.id')`);    // bukan karyawan: tidak dicatat
+  await gagal(db.query('select * from login_log'), /permission denied/);
   await gagal(db.query(`select catat_login()`), /permission denied/);
   await db.exec('reset role');
+  const rows = await q('select email, nama, berhasil from login_log order by id');
+  assert.deepEqual(rows, [{ email: 'b@t.id', nama: 'B', berhasil: true }, { email: 'b@t.id', nama: 'B', berhasil: false }]);
+  await as('su@t.id', () => gagal(db.query('select * from login_log'), /permission denied/));
 });
