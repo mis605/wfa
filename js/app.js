@@ -1335,7 +1335,8 @@ function bindEvents() {
     try {
       await authService.login(
         document.getElementById('login-email').value,
-        document.getElementById('login-password').value
+        document.getElementById('login-password').value,
+        document.getElementById('login-ingat').checked
       );
       await loadUserSession();
     } catch (err) {

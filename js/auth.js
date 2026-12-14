@@ -5,6 +5,17 @@
 
 import { APP_CONFIG } from './config.js';
 
+// Penyimpanan sesi: localStorage bila "ingat saya" (tetap login), sessionStorage bila tidak
+// (sesi hilang saat browser ditutup; untuk komputer bersama). Pilihan disimpan di localStorage.
+const PILIHAN = 'attendhq_ingat';
+const lain = (s) => (s === localStorage ? sessionStorage : localStorage);
+const target = () => (localStorage.getItem(PILIHAN) === '0' ? sessionStorage : localStorage);
+const penyimpanan = {
+  getItem: (k) => localStorage.getItem(k) ?? sessionStorage.getItem(k),
+  setItem: (k, v) => { target().setItem(k, v); lain(target()).removeItem(k); },
+  removeItem: (k) => { localStorage.removeItem(k); sessionStorage.removeItem(k); },
+};
+
 class AuthService {
   constructor() {
     this.client = null;
@@ -17,7 +28,7 @@ class AuthService {
     if (typeof supabase === 'undefined') {
       throw new Error('Library Supabase belum dimuat. Periksa koneksi internet Anda.');
     }
-    this.client = supabase.createClient(APP_CONFIG.supabaseUrl, APP_CONFIG.supabaseKey);
+    this.client = supabase.createClient(APP_CONFIG.supabaseUrl, APP_CONFIG.supabaseKey, { auth: { storage: penyimpanan } });
     // Sesi tersimpan di localStorage & diperbarui otomatis oleh supabase-js
     const { data } = await this.client.auth.getSession();
     this.session = data.session;
@@ -25,8 +36,9 @@ class AuthService {
     this.initialized = true;
   }
 
-  async login(email, password) {
+  async login(email, password, ingat = true) {
     await this.init();
+    localStorage.setItem(PILIHAN, ingat ? '1' : '0'); // harus sebelum signIn: menentukan tempat sesi disimpan
     const { data, error } = await this.client.auth.signInWithPassword({
       email: String(email || '').trim().toLowerCase(),
       password: password || '',
