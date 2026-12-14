@@ -124,3 +124,9 @@ test('permohonan: ajukan, privasi, proses oleh atasan, notifikasi', async () => 
   assert.equal((await q(`select notified_user from permohonan where id=$1`, [id]))[0].notified_user, true);
   assert.equal((await q(`select count(*)::int n from email_outbox where jenis='permohonan_diproses'`))[0].n, 1);
 });
+
+test('nrk_berikutnya: melihat semua karyawan, hanya untuk karyawan aktif', async () => {
+  await db.exec(`insert into karyawan (nrk,nama,email,email_atasan) values ('99','Tim Lain','lain@t.id','x@t.id')`);
+  assert.equal((await as('b@t.id', () => q('select nrk_berikutnya() n')))[0].n, '100'); // b tak melihat nrk 99, tetap 100
+  assert.equal((await as('stranger@t.id', () => q('select nrk_berikutnya() n')))[0].n, null);
+});
