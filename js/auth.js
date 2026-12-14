@@ -35,6 +35,10 @@ class AuthService {
       throw new Error(error.message === 'Invalid login credentials' ? 'Email atau password salah.' : error.message);
     }
     this.session = data.session;
+    // Catat riwayat login; kegagalan mencatat tidak boleh menghalangi login.
+    this.client.rpc('catat_login', { p_perangkat: navigator.userAgent }).then(({ error: e }) => {
+      if (e) console.warn('Gagal mencatat login:', e.message);
+    });
   }
 
   async logout() {

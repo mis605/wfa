@@ -1280,6 +1280,17 @@ async function konfirmasiHapusAnggota() {
 }
 
 function bindEvents() {
+  // Tombol lihat/sembunyikan password
+  document.getElementById('btn-toggle-pw')?.addEventListener('click', (e) => {
+    const input = document.getElementById('login-password');
+    const tampil = input.type === 'password';
+    input.type = tampil ? 'text' : 'password';
+    e.currentTarget.setAttribute('aria-pressed', String(tampil));
+    e.currentTarget.setAttribute('aria-label', tampil ? 'Sembunyikan password' : 'Tampilkan password');
+    document.getElementById('pw-eye').classList.toggle('hidden', tampil);
+    document.getElementById('pw-eye-off').classList.toggle('hidden', !tampil);
+  });
+
   document.getElementById('form-login')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = document.getElementById('btn-login');
