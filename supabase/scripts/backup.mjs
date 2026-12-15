@@ -5,18 +5,15 @@
 // jangan masuk git / folder publik. Disimpan 12 backup terbaru.
 // Pulihkan: terapkan migration ke database kosong, lalu jalankan file ini:
 //   npx supabase db query --remote --yes -f <file.sql>
-import { execSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, writeFileSync, readdirSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
+import { BASE, kunciService } from './_kunci.mjs';
 
-const REF = 'vableyqpgdotigsjtxbl', BASE = `https://${REF}.supabase.co`;
-const ROOT = new URL('../..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 const dir = process.argv[2] || 'D:/WebApp/JS/WFA/backup';
 const TABEL = ['karyawan', 'superuser', 'absensi', 'permohonan', 'email_outbox', 'login_log', 'riwayat_perubahan']; // urut FK
 
-const svc = JSON.parse(execSync(`npx supabase projects api-keys --remote=${REF}`, { cwd: ROOT, encoding: 'utf8' })
-  .split('\n').filter(l => l.startsWith('{')).pop()).keys.find(k => k.id === 'service_role').api_key;
+const svc = kunciService();
 const H = { apikey: svc, Authorization: `Bearer ${svc}` };
 
 async function semuaBaris(t) {

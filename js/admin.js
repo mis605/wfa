@@ -81,8 +81,8 @@ function renderKaryawan() {
         ? `<span class="admin-badge admin-badge--ok">Ada</span><div class="admin-sub admin-nowrap">${login ? 'login ' + esc(fmtWaktu(login)) : 'belum pernah login'}</div>`
         : `<span class="admin-badge admin-badge--warn">Belum</span>`}</td>
       <td class="admin-aksi">
-        <button class="btn-sm" data-edit="${esc(k.nip)}">Ubah</button>
-        <button class="btn-sm" data-akun="${esc(k.email)}" ${aktif ? '' : 'disabled'}>${S.akun.has(k.email) ? 'Reset password' : 'Buat akun'}</button>
+        <button class="btn-sm" data-edit="${esc(k.nip)}" aria-label="Ubah ${esc(k.nama)}">Ubah</button>
+        <button class="btn-sm" data-akun="${esc(k.email)}" aria-label="${S.akun.has(k.email) ? 'Reset password' : 'Buat akun'} ${esc(k.nama)}" ${aktif ? '' : 'disabled title="Karyawan nonaktif"'}>${S.akun.has(k.email) ? 'Reset password' : 'Buat akun'}</button>
       </td></tr>`;
   }).join('') : '<tr><td colspan="7" class="admin-kosong">Tidak ada data yang cocok.</td></tr>';
 }
@@ -136,6 +136,7 @@ async function pindahTab(tab) {
     const aktif = b.dataset.adminTab === tab;
     b.classList.toggle('admin-tab--active', aktif);
     b.setAttribute('aria-selected', String(aktif));
+    b.tabIndex = aktif ? 0 : -1;
   });
   ['karyawan', 'perubahan', 'login'].forEach(t => $(`admin-panel-${t}`).classList.toggle('hidden', t !== tab));
   try {
@@ -235,6 +236,7 @@ async function jalankanAkun() {
     $('akun-hasil-password').value = r.password;
     $('akun-konfirmasi').classList.add('hidden');
     $('akun-hasil').classList.remove('hidden');
+    $('akun-hasil-password').focus(); $('akun-hasil-password').select();
     await muatKaryawan();
   } catch (ex) {
     err.textContent = ex.message; err.classList.remove('hidden');
@@ -246,7 +248,15 @@ async function jalankanAkun() {
 // ---------- Pasang event (sekali) ----------
 
 export function initAdmin() {
-  document.querySelectorAll('[data-admin-tab]').forEach(b => b.addEventListener('click', () => pindahTab(b.dataset.adminTab)));
+  const tabs = [...document.querySelectorAll('[data-admin-tab]')];
+  tabs.forEach((b, i) => {
+    b.addEventListener('click', () => pindahTab(b.dataset.adminTab));
+    b.addEventListener('keydown', (e) => { // panah kiri/kanan, Home, End berpindah tab
+      const ke = { ArrowRight: (i + 1) % tabs.length, ArrowLeft: (i + tabs.length - 1) % tabs.length, Home: 0, End: tabs.length - 1 }[e.key];
+      if (ke === undefined) return;
+      e.preventDefault(); tabs[ke].focus(); tabs[ke].click();
+    });
+  });
   $('admin-cari')?.addEventListener('input', (e) => { S.cari = e.target.value; renderKaryawan(); });
   $('admin-masalah')?.addEventListener('change', (e) => { S.hanyaMasalah = e.target.checked; renderKaryawan(); });
   $('btn-admin-tambah')?.addEventListener('click', () => bukaForm(null));

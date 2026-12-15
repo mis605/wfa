@@ -43,19 +43,26 @@ Deno.serve(async (req) => {
     const ada = (list.users ?? []).find((u: { email: string }) => u.email === email);
 
     const password = buatPassword();
-    const body = JSON.stringify({ password, user_metadata: { wajib_ganti: true }, ...(ada ? {} : { email, email_confirm: true }) });
+    // email_confirm juga saat reset: akun yang sempat didaftarkan pihak lain (belum terkonfirmasi) tetap bisa login
+    const body = JSON.stringify({ password, user_metadata: { wajib_ganti: true }, email_confirm: true, ...(ada ? {} : { email }) });
     const r = ada
       ? await fetch(`${URL_}/auth/v1/admin/users/${ada.id}`, { method: 'PUT', headers: svc, body })
       : await fetch(`${URL_}/auth/v1/admin/users`, { method: 'POST', headers: svc, body });
-    if (!r.ok) return json({ error: 'Gagal menyimpan akun: ' + (await r.text()).slice(0, 150) }, 502);
+    if (!r.ok) {
+      console.error('admin-akun: gagal simpan akun', r.status, await r.text());
+      return json({ error: 'Gagal menyimpan akun. Coba lagi atau hubungi pengembang.' }, 502);
+    }
 
     const hasil = ada ? 'direset' : 'dibuat';
-    await fetch(`${URL_}/rest/v1/riwayat_perubahan`, {
+    if (ada) await fetch(`${URL_}/rest/v1/rpc/cabut_sesi`, { method: 'POST', headers: svc, body: JSON.stringify({ p_email: email }) });
+    const audit = await fetch(`${URL_}/rest/v1/riwayat_perubahan`, {
       method: 'POST', headers: svc,
       body: JSON.stringify({ oleh: me.email ?? 'tidak diketahui', tabel: 'auth.users', aksi: 'akun', kunci: email, detail: { hasil } }),
     });
+    if (!audit.ok) console.error('admin-akun: audit gagal ditulis', audit.status, await audit.text());
     return json({ email, password, hasil });
   } catch (e) {
-    return json({ error: 'Kesalahan server: ' + (e as Error).message }, 500);
+    console.error('admin-akun:', e);
+    return json({ error: 'Kesalahan server. Coba lagi.' }, 500);
   }
 });

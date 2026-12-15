@@ -89,3 +89,16 @@ Catatan: login CLI Supabase dilakukan di terminal biasa (`npx supabase login`); 
 - Izin akses dan aturan bisnis dijaga **di database**; jangan memindahkannya kembali ke browser.
 - Perubahan **struktur** database selalu lewat file migration baru di `supabase/migrations/` (jangan edit lewat Dashboard); edit **data** lewat Dashboard boleh.
 - Tambahkan satu **Owner cadangan** di organisasi Supabase (saat ini hanya akun GitHub `mis605`).
+
+---
+
+## Pembaruan 15 Des 2026 — Admin MIS, audit, pengerasan
+
+**Sudah ada:** halaman Admin MIS (cek atasan, tambah/ubah/nonaktifkan, buat akun & reset password via Edge Function `admin-akun`, riwayat perubahan & login), tabel `riwayat_perubahan` (trigger), wajib ganti password untuk akun baru/reset, keluar otomatis 30 hari tidak aktif (di webapp), skrip `supabase/scripts/akun.mjs` (sinkron/reset massal) dan `backup.mjs` (backup tanpa Docker), folder lama diarsipkan di `D:\WebApp\JS\WFA\_arsip\`.
+
+**Audit (ponytail, UX/aksesibilitas, keamanan) → perbaikan:**
+- Migration `20261218000001_pengerasan_keamanan.sql`: hanya atasan sungguhan/superuser yang boleh menambah karyawan; NRK & email hanya diubah superuser; email akun Auth tak boleh berubah; sesi dicabut saat reset password; batas panjang/jumlah input; batas global log login gagal.
+- Keputusan ditolak/ditunda: CSP (butuh memindahkan skrip inline), `wajib_ganti` di `app_metadata` (hanya UX, bukan kontrol keamanan; password awal dianggap tidak rahasia), atasan lama tetap melihat permohonan lama setelah pindah (snapshot, dicatat sebagai batas yang diketahui).
+- Aksesibilitas: avatar jadi tombol, modal dengan fokus terkunci + Escape, ARIA tab, kontras teks, target sentuh 44px.
+
+**WAJIB sebelum hari peralihan (setting Dashboard, tak bisa lewat kode):** Authentication → Sign In / Providers → matikan "Allow new users to sign up". Terakhir dicek: masih terbuka (`disable_signup: false`). Tanpa ini siapa pun bisa mendaftar dengan email karyawan/superuser. Pastikan juga "Confirm email" tetap aktif.

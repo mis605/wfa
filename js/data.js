@@ -6,6 +6,7 @@
 // ============================================================
 
 import authService from './auth.js';
+import { getTodayString } from './utils.js';
 
 const db = async () => { await authService.init(); return authService.client; };
 
@@ -19,11 +20,6 @@ const pad = (n) => String(n).padStart(2, '0');
 const lc = (s) => String(s || '').toLowerCase().trim();
 
 class DataService {
-
-  // Tanggal hari ini di WIB (konsisten dengan jam server di database)
-  getTodayLocal() {
-    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
-  }
 
   _getMonthRange(bulan, tahun) {
     const last = new Date(tahun, bulan, 0).getDate();
@@ -101,7 +97,7 @@ class DataService {
 
   async getAbsensiHariIni(nip) {
     const c = await db();
-    const a = ok(await c.from('absensi').select('*').eq('nrk', nip).eq('tanggal', this.getTodayLocal()).maybeSingle());
+    const a = ok(await c.from('absensi').select('*').eq('nrk', nip).eq('tanggal', getTodayString()).maybeSingle());
     return a ? this._mapAbsensi(a) : null;
   }
 

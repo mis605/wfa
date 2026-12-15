@@ -50,7 +50,7 @@
     <form id="form-login" style="width:100%;max-width:340px;display:flex;flex-direction:column;gap:14px;">
       <div class="form-group">
         <label class="form-label" for="login-email">Email</label>
-        <input type="email" class="form-input" id="login-email" placeholder="nama@gos.co.id" autocomplete="username" required>
+        <input type="email" class="form-input" id="login-email" placeholder="nama@gos.co.id" autocomplete="username" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" required>
       </div>
       <div class="form-group">
         <label class="form-label" for="login-password">Password</label>
@@ -73,7 +73,7 @@
       Gunakan email kantor Anda. Hilangkan centang "Ingat saya" jika memakai komputer bersama. Lupa password? Hubungi MIS.
     </p>
 
-    <div id="login-error" class="error-msg hidden"></div>
+    <div id="login-error" class="error-msg hidden" role="alert"></div>
   </div>
 
   <!-- ========== APP SHELL (setelah login) ========== -->
@@ -100,7 +100,7 @@
       </div>
       <div class="topbar__actions">
         <div class="user-menu-wrap" id="user-menu-wrap">
-          <div class="user-avatar" id="topbar-avatar" title="Profil saya"></div>
+          <button type="button" class="user-avatar" id="topbar-avatar" aria-label="Menu akun" aria-haspopup="menu" aria-expanded="false"></button>
           <div class="user-dropdown hidden" id="user-dropdown">
             <div class="user-dropdown__header">
               <div class="user-dropdown__name" id="dropdown-nama">-</div>
@@ -321,38 +321,38 @@
       <!-- ===== ADMIN MIS (hanya superuser) ===== -->
       <section id="view-admin" class="hidden">
         <h2 class="section-title">Admin MIS</h2>
-        <div class="admin-tabs" role="tablist">
-          <button class="admin-tab admin-tab--active" role="tab" aria-selected="true" data-admin-tab="karyawan">Karyawan</button>
-          <button class="admin-tab" role="tab" aria-selected="false" data-admin-tab="perubahan">Riwayat Perubahan</button>
-          <button class="admin-tab" role="tab" aria-selected="false" data-admin-tab="login">Riwayat Login</button>
+        <div class="admin-tabs" role="tablist" aria-label="Bagian Admin MIS">
+          <button class="admin-tab admin-tab--active" role="tab" id="tab-karyawan" aria-controls="admin-panel-karyawan" aria-selected="true" data-admin-tab="karyawan">Karyawan</button>
+          <button class="admin-tab" role="tab" id="tab-perubahan" aria-controls="admin-panel-perubahan" tabindex="-1" aria-selected="false" data-admin-tab="perubahan">Riwayat Perubahan</button>
+          <button class="admin-tab" role="tab" id="tab-login" aria-controls="admin-panel-login" tabindex="-1" aria-selected="false" data-admin-tab="login">Riwayat Login</button>
         </div>
 
-        <div id="admin-panel-karyawan">
+        <div id="admin-panel-karyawan" role="tabpanel" aria-labelledby="tab-karyawan">
           <p id="admin-ringkasan" class="admin-ringkasan" role="status">Memuat...</p>
           <div class="admin-toolbar">
             <input type="search" class="form-input" id="admin-cari" placeholder="Cari nama, NRK, email..." aria-label="Cari karyawan">
             <label class="admin-cek"><input type="checkbox" id="admin-masalah"> Hanya yang perlu dicek</label>
             <button class="btn-primary" id="btn-admin-tambah" style="width:auto;padding:10px 16px;">+ Tambah</button>
           </div>
-          <div class="admin-tabel-wrap">
+          <div class="admin-tabel-wrap" tabindex="0" role="region" aria-label="Tabel, geser untuk melihat kolom lain">
             <table class="admin-tabel">
-              <thead><tr><th>NRK</th><th>Nama</th><th>Dept / Jabatan</th><th>Atasan</th><th>Status</th><th>Akun login</th><th>Aksi</th></tr></thead>
+              <thead><tr><th scope="col">NRK</th><th scope="col">Nama</th><th scope="col">Dept / Jabatan</th><th scope="col">Atasan</th><th scope="col">Status</th><th scope="col">Akun login</th><th scope="col">Aksi</th></tr></thead>
               <tbody id="admin-tbody-karyawan"></tbody>
             </table>
           </div>
         </div>
 
-        <div id="admin-panel-perubahan" class="hidden">
+        <div id="admin-panel-perubahan" role="tabpanel" aria-labelledby="tab-perubahan" class="hidden">
           <p class="admin-ringkasan">100 perubahan terakhir (data karyawan, superuser, status pengajuan, akun login).</p>
-          <div class="admin-tabel-wrap"><table class="admin-tabel">
-            <thead><tr><th>Waktu (WIB)</th><th>Oleh</th><th>Data</th><th>Perubahan</th></tr></thead>
+          <div class="admin-tabel-wrap" tabindex="0" role="region" aria-label="Tabel, geser untuk melihat kolom lain"><table class="admin-tabel">
+            <thead><tr><th scope="col">Waktu (WIB)</th><th scope="col">Oleh</th><th scope="col">Data</th><th scope="col">Perubahan</th></tr></thead>
             <tbody id="admin-tbody-perubahan"></tbody></table></div>
         </div>
 
-        <div id="admin-panel-login" class="hidden">
+        <div id="admin-panel-login" role="tabpanel" aria-labelledby="tab-login" class="hidden">
           <p class="admin-ringkasan">100 percobaan login terakhir. Percobaan gagal hanya tercatat untuk email karyawan.</p>
-          <div class="admin-tabel-wrap"><table class="admin-tabel">
-            <thead><tr><th>Waktu (WIB)</th><th>Pengguna</th><th>Hasil</th><th>Perangkat</th></tr></thead>
+          <div class="admin-tabel-wrap" tabindex="0" role="region" aria-label="Tabel, geser untuk melihat kolom lain"><table class="admin-tabel">
+            <thead><tr><th scope="col">Waktu (WIB)</th><th scope="col">Pengguna</th><th scope="col">Hasil</th><th scope="col">Perangkat</th></tr></thead>
             <tbody id="admin-tbody-login"></tbody></table></div>
         </div>
       </section>
@@ -467,7 +467,7 @@
 </div>
 
 <!-- ========== MODAL INFO BELUM REQUEST ========== -->
-<div id="modal-belum-request" class="modal hidden" role="dialog" aria-modal="true">
+<div id="modal-belum-request" class="modal hidden" role="dialog" aria-modal="true" aria-label="Belum ada pengajuan">
   <div class="modal__sheet">
     <div class="modal__handle"></div>
     <div class="modal__header">
@@ -503,7 +503,7 @@
 </div>
 
 <!-- ========== MODAL NOTIFIKASI REQUEST DITOLAK ========== -->
-<div id="modal-rejected-notif" class="modal hidden" role="dialog" aria-modal="true">
+<div id="modal-rejected-notif" class="modal hidden" role="dialog" aria-modal="true" aria-label="Pengajuan ditolak">
   <div class="modal__sheet">
     <div class="modal__handle"></div>
     <div class="modal__header">
@@ -552,7 +552,7 @@
 </div>
 
 <!-- ========== MODAL FORM ANGGOTA (Add / Edit) ========== -->
-<div id="modal-form-anggota" class="modal hidden" role="dialog" aria-modal="true">
+<div id="modal-form-anggota" class="modal hidden" role="dialog" aria-modal="true" aria-label="Form anggota tim">
   <div class="modal__sheet">
     <div class="modal__handle"></div>
     <div class="modal__header">
@@ -599,7 +599,7 @@
 </div>
 
 <!-- ========== MODAL KONFIRMASI HAPUS ANGGOTA ========== -->
-<div id="modal-hapus-anggota" class="modal hidden" role="dialog" aria-modal="true">
+<div id="modal-hapus-anggota" class="modal hidden" role="dialog" aria-modal="true" aria-label="Konfirmasi hapus anggota">
   <div class="modal__sheet">
     <div class="modal__handle"></div>
     <div class="modal__header">
@@ -616,7 +616,7 @@
 </div>
 
 <!-- ========== MODAL GANTI PASSWORD ========== -->
-<div id="modal-ganti-password" class="modal hidden" role="dialog" aria-modal="true">
+<div id="modal-ganti-password" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="pw-judul">
   <div class="modal__sheet">
     <div class="modal__handle"></div>
     <div class="modal__header">
@@ -641,7 +641,7 @@
       <label style="display:flex;align-items:center;gap:8px;font-size:0.85rem;color:var(--text-secondary);">
         <input type="checkbox" id="pw-tampil"> Tampilkan password
       </label>
-      <div id="pw-error" class="error-msg hidden"></div>
+      <div id="pw-error" class="error-msg hidden" role="alert"></div>
       <div style="display:flex;gap:10px;">
         <button type="button" class="btn-secondary" id="btn-batal-password" style="flex:1;">Batal</button>
         <button type="submit" class="btn-primary" id="btn-simpan-password" style="flex:1;">Simpan</button>
@@ -656,9 +656,9 @@
     <div class="modal__handle"></div>
     <div class="modal__header"><h2 class="modal__title" id="admin-form-judul">Karyawan</h2></div>
     <form id="form-admin-karyawan" style="display:flex;flex-direction:column;gap:12px;">
-      <div class="form-group"><label class="form-label" for="af-nip">NRK *</label><input class="form-input" id="af-nip" required></div>
-      <div class="form-group"><label class="form-label" for="af-nama">Nama lengkap *</label><input class="form-input" id="af-nama" required></div>
-      <div class="form-group"><label class="form-label" for="af-email">Email perusahaan * (@gos.co.id)</label><input type="email" class="form-input" id="af-email" required></div>
+      <div class="form-group"><label class="form-label" for="af-nip">NRK *</label><input class="form-input" id="af-nip" inputmode="numeric" autocomplete="off" required></div>
+      <div class="form-group"><label class="form-label" for="af-nama">Nama lengkap *</label><input class="form-input" id="af-nama" autocomplete="off" required></div>
+      <div class="form-group"><label class="form-label" for="af-email">Email perusahaan * (@gos.co.id)</label><input type="email" class="form-input" id="af-email" autocomplete="off" autocapitalize="none" spellcheck="false" required></div>
       <div class="form-group"><label class="form-label" for="af-departemen">Departemen</label><input class="form-input" id="af-departemen"></div>
       <div class="form-group"><label class="form-label" for="af-jabatan">Jabatan</label><input class="form-input" id="af-jabatan"></div>
       <div class="form-group"><label class="form-label" for="af-atasan">Atasan</label><select class="form-input" id="af-atasan"></select></div>
@@ -686,11 +686,11 @@
         <button class="btn-primary" id="btn-akun-lanjut" style="flex:1;">Lanjutkan</button>
       </div>
     </div>
-    <div id="akun-hasil" class="hidden">
+    <div id="akun-hasil" class="hidden" role="status">
       <p>Akun: <strong id="akun-hasil-email"></strong></p>
       <label class="form-label" for="akun-hasil-password" style="margin-top:12px;display:block;">Password sementara</label>
       <div style="display:flex;gap:8px;">
-        <input class="form-input" id="akun-hasil-password" readonly style="font-family:'JetBrains Mono',monospace;">
+        <input class="form-input" id="akun-hasil-password" readonly autocomplete="off" spellcheck="false" aria-label="Password sementara" style="font-family:'JetBrains Mono',monospace;">
         <button class="btn-secondary" id="btn-akun-salin" type="button">Salin</button>
       </div>
       <div class="info-box info-box--warning" style="margin:14px 0;">

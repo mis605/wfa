@@ -19,7 +19,7 @@
   
   --text-primary: #e8eaf0;
   --text-secondary: #8b91a8;
-  --text-muted: #555d74;
+  --text-muted: #8f96ad;
   
   --accent: #4f8ef7;
   --accent-dim: rgba(79, 142, 247, 0.12);
@@ -1925,5 +1925,15 @@ select:focus-visible,
 .admin-badge--off { background: var(--red-dim); color: var(--red); }
 .admin-aksi { white-space: nowrap; }
 .admin-aksi .btn-sm + .btn-sm { margin-left: 6px; }
-.admin-nowrap { white-space: nowrap; }
+.admin-nowrap { white-space: nowrap; word-break: normal; }
 .admin-kosong { text-align: center; color: var(--text-secondary); padding: 24px !important; }
+
+/* ---- Aksesibilitas (hasil audit) ---- */
+button.user-avatar { cursor: pointer; font: inherit; min-width: 44px; min-height: 44px; }
+.btn-sm, .admin-tab { min-height: 44px; }
+.admin-aksi .btn-sm { min-height: 36px; }
+#btn-toggle-pw { min-width: 44px; min-height: 44px; }
+input[type=checkbox] { width: 20px; height: 20px; }
+label:has(> input[type=checkbox]) { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; }
+::placeholder { color: #8f96ad; opacity: 1; }
+.admin-tabel-wrap:focus-visible { outline: 2px solid var(--accent, #6c8cff); outline-offset: 2px; }

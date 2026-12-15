@@ -13,6 +13,7 @@ before(async () => {
     create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
     create schema auth;
     create table auth.users (id uuid default gen_random_uuid(), email text, last_sign_in_at timestamptz);
+    create table auth.sessions (id uuid default gen_random_uuid(), user_id uuid);
     create function auth.jwt() returns jsonb language sql stable as
       $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
     grant usage on schema public, auth to anon, authenticated, service_role;
@@ -128,7 +129,8 @@ test('permohonan: ajukan, privasi, proses oleh atasan, notifikasi', async () => 
 
 test('nrk_berikutnya: melihat semua karyawan, hanya untuk karyawan aktif', async () => {
   await db.exec(`insert into karyawan (nrk,nama,email,email_atasan) values ('99','Tim Lain','lain@t.id','x@t.id')`);
-  assert.equal((await as('b@t.id', () => q('select nrk_berikutnya() n')))[0].n, '100'); // b tak melihat nrk 99, tetap 100
+  assert.equal((await as('a@t.id', () => q('select nrk_berikutnya() n')))[0].n, '100'); // a (atasan) tak melihat nrk 99, tetap 100
+  assert.equal((await as('b@t.id', () => q('select nrk_berikutnya() n')))[0].n, null);   // staf tanpa anak buah: tidak
   assert.equal((await as('stranger@t.id', () => q('select nrk_berikutnya() n')))[0].n, null);
 });
 
@@ -174,4 +176,39 @@ test('admin_daftar_akun & service_role', async () => {
   await db.exec('set role service_role');
   assert.ok((await q('select count(*)::int n from karyawan'))[0].n > 5);   // service_role melewati RLS
   await db.exec('reset role');
+});
+
+test('pengerasan: staf bukan atasan tak bisa tambah karyawan; atasan tak bisa ubah NRK/email', async () => {
+  await as('b@t.id', () => gagal(db.query(`insert into karyawan (nrk,nama,email,email_atasan) values ('55','Palsu','palsu@t.id','b@t.id')`), /row-level security/));
+  await as('a@t.id', async () => {
+    await gagal(db.query(`update karyawan set email='baru-b@t.id' where nrk='2'`), /superuser/);
+    await gagal(db.query(`update karyawan set nrk='222' where nrk='2'`), /superuser/);
+    await db.query(`update karyawan set jabatan='Lead' where nrk='2'`);             // ubah biasa tetap boleh
+  });
+  await as('su@t.id', () => db.query(`update karyawan set jabatan='Lead2' where nrk='2'`));
+});
+
+test('pengerasan: batas input, throttle log, blok ganti email, cabut sesi', async () => {
+  await as('b@t.id', async () => {
+    await gagal(db.query(`select ajukan_permohonan('WFA', array(select d::date from generate_series('2026-01-01'::date,'2026-03-01'::date,'1 day') d), '')`), /Maksimal 31/);
+    await gagal(db.query(`select ajukan_permohonan('WFA', array['2026-07-01']::date[], repeat('x', 501))`), /maksimal 500/);
+    await gagal(db.query(`select ajukan_permohonan('WFA', array['2026-07-01', null]::date[], '')`), /tidak valid/);
+  });
+  // throttle catat_login: dua panggilan beruntun = satu baris
+  await db.exec('delete from login_log');
+  await as('c@t.id', async () => { await db.query(`select catat_login('x')`); await db.query(`select catat_login('x')`); });
+  assert.equal((await q("select count(*)::int n from login_log where email='c@t.id'"))[0].n, 1);
+  // batas global login gagal: 60 per menit
+  await db.exec(`insert into login_log (email, berhasil) select 'x'||g||'@t.id', false from generate_series(1,60) g`);
+  await db.exec('set role anon'); await db.query(`select catat_login_gagal('b@t.id')`); await db.exec('reset role');
+  assert.equal((await q("select count(*)::int n from login_log where email='b@t.id'"))[0].n, 0);
+  // email akun Auth tak boleh berubah
+  await db.exec(`insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000001', 'u@t.id')`);
+  await gagal(db.query(`update auth.users set email='mis@t.id' where email='u@t.id'`), /tidak boleh diubah/);
+  await db.exec(`update auth.users set last_sign_in_at = now() where email='u@t.id'`);   // kolom lain tetap boleh
+  // cabut sesi hanya untuk service_role
+  await db.exec(`insert into auth.sessions (user_id) values ('00000000-0000-0000-0000-000000000001')`);
+  await as('su@t.id', () => gagal(db.query(`select cabut_sesi('u@t.id')`), /permission denied/));
+  await db.exec('set role service_role'); await db.query(`select cabut_sesi('U@t.id')`); await db.exec('reset role');
+  assert.equal((await q('select count(*)::int n from auth.sessions'))[0].n, 0);
 });

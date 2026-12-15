@@ -140,7 +140,7 @@ async function loadUserSession() {
     state.user = await authService.getUserProfile();
 
     document.getElementById('loading-text').textContent = 'Memverifikasi data karyawan...';
-    const userEmail = state.user.mail || state.user.userPrincipalName;
+    const userEmail = state.user.mail;
     state.karyawan = await dataService.getKaryawanByEmail(userEmail);
 
     if (!state.karyawan) {
@@ -162,17 +162,15 @@ async function loadUserSession() {
     state.isSuperuser = await dataService.isSuperuser().catch(() => false);
     document.getElementById('btn-menu-admin')?.classList.toggle('hidden', !state.isSuperuser);
 
-    const photoUrl = await authService.getUserPhoto();
     const initials = getInitials(state.karyawan.nama);
     // Isi info dropdown
     const dropdownNama = document.getElementById('dropdown-nama');
     const dropdownEmail = document.getElementById('dropdown-email');
     if (dropdownNama) dropdownNama.textContent = state.karyawan.nama || '-';
-    if (dropdownEmail) dropdownEmail.textContent = state.user.mail || state.user.userPrincipalName || '-';
+    if (dropdownEmail) dropdownEmail.textContent = state.user.mail || '-';
 
     document.querySelectorAll('.user-avatar, .greeting-avatar').forEach(el => {
-      if (photoUrl) { el.style.backgroundImage = `url(${photoUrl})`; el.textContent = ''; }
-      else { el.style.backgroundImage = 'none'; el.textContent = initials; }
+      el.textContent = initials;
     });
 
     // Akun baru / hasil reset MIS: wajib ganti password sebelum memakai aplikasi
@@ -245,7 +243,7 @@ function getStatusClass(status) {
 // ============================================================
 async function checkRejectedRequests() {
   try {
-    const userEmail = state.user.mail || state.user.userPrincipalName;
+    const userEmail = state.user.mail;
     const requests = await dataService.getPermohonanWfa(userEmail);
 
     // Ambil key dari localStorage untuk track request yang sudah dinotif
@@ -551,7 +549,7 @@ async function loadAbsen() {
   // Belum absen — auto-select tipe jadwal hari ini secara otomatis (WFA/Visit/WFO)
   try {
     const todayStr = getTodayString();
-    const userEmail = state.user?.mail || state.user?.userPrincipalName || '';
+    const userEmail = state.user?.mail || '';
     let autoTipe = 'WFO';
 
     if (userEmail) {
@@ -622,7 +620,7 @@ async function onTipeAbsenChange(tipe) {
       renderAbsenDashboard();
     } else {
       const todayStr = getTodayString();
-      const requests = await dataService.getPermohonanWfa(state.user.mail || state.user.userPrincipalName);
+      const requests = await dataService.getPermohonanWfa(state.user.mail);
       const approvedForToday = requests.some(req => {
         if (req.status !== 'Approved') return false;
         if ((req.tipe || 'WFA') !== tipe) return false;
@@ -921,7 +919,7 @@ async function submitWfaRequest() {
     await dataService.tambahPermohonanWfa({
       nip: state.karyawan.nip,
       nama: state.karyawan.nama,
-      emailUser: state.user.mail || state.user.userPrincipalName,
+      emailUser: state.user.mail,
       tanggalWfa: state.selectedDates.join(', '),
       tipe,
       emailAtasan: managerEmail,
@@ -1100,7 +1098,7 @@ function renderTimList() {
     const avatarClass = isAktif ? 'tim-item__avatar' : 'tim-item__avatar tim-item__avatar--inactive';
     return `
       <div class="tim-item" data-id="${k.id}">
-        <div class="${avatarClass}">${initials}</div>
+        <div class="${avatarClass}">${escapeHtml(initials)}</div>
         <div class="tim-item__info">
           <div class="tim-item__name" title="${escapeHtml(k.nama)}">${escapeHtml(k.nama)}${!isAktif ? ' <span style="font-size:0.68rem;color:var(--text-muted);">(Nonaktif)</span>' : ''}</div>
           <div class="tim-item__meta" title="${escapeHtml(k.jabatan)} · ${escapeHtml(k.departemen)}">${escapeHtml(k.jabatan) || '-'} · ${escapeHtml(k.departemen) || '-'}</div>
@@ -1197,7 +1195,7 @@ async function simpanAnggota() {
   setLoading(btn, true);
 
   try {
-    const myEmail = state.karyawan.email || state.user.mail || state.user.userPrincipalName;
+    const myEmail = state.karyawan.email || state.user.mail;
 
     if (_timState.editTarget) {
       // MODE EDIT
@@ -1288,7 +1286,7 @@ function bindEvents() {
   const tutupPw = () => { closeModal('modal-ganti-password'); document.getElementById('form-ganti-password').reset(); document.getElementById('pw-error').classList.add('hidden'); pwIds.forEach(id => { document.getElementById(id).type = 'password'; }); };
   document.getElementById('btn-menu-password')?.addEventListener('click', () => {
     document.getElementById('user-dropdown')?.classList.add('hidden');
-    bukaGantiPassword(false);
+    bukaGantiPassword(authService.wajibGanti());
   });
   document.getElementById('btn-menu-admin')?.addEventListener('click', () => {
     document.getElementById('user-dropdown')?.classList.add('hidden');
@@ -1357,15 +1355,21 @@ function bindEvents() {
   });
 
   // Dropdown toggle — klik avatar buka/tutup menu
-  document.getElementById('topbar-avatar')?.addEventListener('click', (e) => {
+  const avatar = document.getElementById('topbar-avatar');
+  const dropdown = document.getElementById('user-dropdown');
+  const tutupMenu = (kembaliFokus) => {
+    dropdown?.classList.add('hidden');
+    avatar?.setAttribute('aria-expanded', 'false');
+    if (kembaliFokus) avatar?.focus();
+  };
+  avatar?.addEventListener('click', (e) => {
     e.stopPropagation();
-    document.getElementById('user-dropdown')?.classList.toggle('hidden');
+    const buka = dropdown.classList.toggle('hidden') === false;
+    avatar.setAttribute('aria-expanded', String(buka));
+    if (buka) dropdown.querySelector('button:not(.hidden)')?.focus();
   });
-
-  // Tutup dropdown saat klik di luar
-  document.addEventListener('click', () => {
-    document.getElementById('user-dropdown')?.classList.add('hidden');
-  });
+  document.addEventListener('click', () => tutupMenu(false)); // klik di luar
+  dropdown?.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); tutupMenu(true); } });
 
   document.getElementById('btn-menu-logout')?.addEventListener('click', async () => {
     await authService.logout();

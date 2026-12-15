@@ -96,14 +96,8 @@ class AuthService {
     return !!this.session;
   }
 
-  // Bentuk sama dengan profil Graph lama ({ mail }) supaya app.js tidak perlu banyak berubah.
   async getUserProfile() {
-    const email = this.session?.user?.email || '';
-    return { mail: email, userPrincipalName: email };
-  }
-
-  async getUserPhoto() {
-    return null; // tidak ada foto profil (dulu dari M365); avatar memakai inisial
+    return { mail: this.session?.user?.email || '' };
   }
 }
 

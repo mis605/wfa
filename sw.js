@@ -2,7 +2,7 @@
 // SW.JS - Service Worker (PWA)
 // ============================================================
 
-const CACHE_NAME = 'absen-wfa-v4.0';
+const CACHE_NAME = 'absen-wfa-v4.1';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -11,6 +11,7 @@ const STATIC_ASSETS = [
   './js/auth.js',
   './js/data.js',
   './js/utils.js',
+  './js/admin.js',
   './js/app.js',
   './js/supabase.min.js',
   './manifest.json',

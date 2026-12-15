@@ -6,3 +6,8 @@ supabase/.branches/
 .env
 .env.*
 node_modules/
+
+# Data pribadi / rahasia hasil skrip
+*.csv
+wfa-backup-*.sql
+impor*.sql
