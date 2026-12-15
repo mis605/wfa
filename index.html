@@ -57,13 +57,13 @@
         <div style="position:relative;">
           <input type="password" class="form-input" id="login-password" autocomplete="current-password" style="padding-right:46px;" required>
           <button type="button" id="btn-toggle-pw" aria-label="Tampilkan password" aria-pressed="false"
-            style="position:absolute;right:4px;top:50%;transform:translateY(-50%);background:none;border:0;color:var(--text-muted);cursor:pointer;padding:10px;line-height:0;">
+            style="position:absolute;right:4px;top:50%;transform:translateY(-50%);background:none;border:0;color:var(--text-secondary);cursor:pointer;padding:10px;line-height:0;">
             <svg id="pw-eye" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
             <svg id="pw-eye-off" class="hidden" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a10.4 10.4 0 0 0 4.1-.8"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
           </button>
         </div>
       </div>
-      <label style="display:flex;align-items:center;gap:8px;font-size:0.85rem;color:var(--text-muted);">
+      <label style="display:flex;align-items:center;gap:8px;font-size:0.85rem;color:var(--text-secondary);">
         <input type="checkbox" id="login-ingat" checked> Ingat saya di perangkat ini
       </label>
       <button type="submit" id="btn-login" class="btn-primary">Masuk</button>
@@ -109,6 +109,9 @@
             <div class="user-dropdown__divider"></div>
             <button class="user-dropdown__item" id="btn-menu-tim">
               <span aria-hidden="true"><svg viewBox="0 0 24 24" width="1em" height="1em" style="vertical-align:-0.15em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="3.2"/><path d="M2.5 20c0-3.3 2.9-5.6 6.5-5.6s6.5 2.3 6.5 5.6"/><circle cx="18" cy="8.5" r="2.3"/><path d="M16 14.6c2.7.4 5 2 5 5.4"/></svg></span> Kelola Tim Saya
+            </button>
+            <button class="user-dropdown__item hidden" id="btn-menu-admin">
+              <span aria-hidden="true"><svg viewBox="0 0 24 24" width="1em" height="1em" style="vertical-align:-0.15em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6l8-3Z"/><path d="M9 12l2 2 4-4"/></svg></span> Admin MIS
             </button>
             <button class="user-dropdown__item" id="btn-menu-password">
               <span aria-hidden="true"><svg viewBox="0 0 24 24" width="1em" height="1em" style="vertical-align:-0.15em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span> Ganti Password
@@ -315,6 +318,45 @@
       </section>
 
       <!-- ===== VIEW: APPROVAL ATASAN (URL ROUTING) ===== -->
+      <!-- ===== ADMIN MIS (hanya superuser) ===== -->
+      <section id="view-admin" class="hidden">
+        <h2 class="section-title">Admin MIS</h2>
+        <div class="admin-tabs" role="tablist">
+          <button class="admin-tab admin-tab--active" role="tab" aria-selected="true" data-admin-tab="karyawan">Karyawan</button>
+          <button class="admin-tab" role="tab" aria-selected="false" data-admin-tab="perubahan">Riwayat Perubahan</button>
+          <button class="admin-tab" role="tab" aria-selected="false" data-admin-tab="login">Riwayat Login</button>
+        </div>
+
+        <div id="admin-panel-karyawan">
+          <p id="admin-ringkasan" class="admin-ringkasan" role="status">Memuat...</p>
+          <div class="admin-toolbar">
+            <input type="search" class="form-input" id="admin-cari" placeholder="Cari nama, NRK, email..." aria-label="Cari karyawan">
+            <label class="admin-cek"><input type="checkbox" id="admin-masalah"> Hanya yang perlu dicek</label>
+            <button class="btn-primary" id="btn-admin-tambah" style="width:auto;padding:10px 16px;">+ Tambah</button>
+          </div>
+          <div class="admin-tabel-wrap">
+            <table class="admin-tabel">
+              <thead><tr><th>NRK</th><th>Nama</th><th>Dept / Jabatan</th><th>Atasan</th><th>Status</th><th>Akun login</th><th>Aksi</th></tr></thead>
+              <tbody id="admin-tbody-karyawan"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="admin-panel-perubahan" class="hidden">
+          <p class="admin-ringkasan">100 perubahan terakhir (data karyawan, superuser, status pengajuan, akun login).</p>
+          <div class="admin-tabel-wrap"><table class="admin-tabel">
+            <thead><tr><th>Waktu (WIB)</th><th>Oleh</th><th>Data</th><th>Perubahan</th></tr></thead>
+            <tbody id="admin-tbody-perubahan"></tbody></table></div>
+        </div>
+
+        <div id="admin-panel-login" class="hidden">
+          <p class="admin-ringkasan">100 percobaan login terakhir. Percobaan gagal hanya tercatat untuk email karyawan.</p>
+          <div class="admin-tabel-wrap"><table class="admin-tabel">
+            <thead><tr><th>Waktu (WIB)</th><th>Pengguna</th><th>Hasil</th><th>Perangkat</th></tr></thead>
+            <tbody id="admin-tbody-login"></tbody></table></div>
+        </div>
+      </section>
+
       <section id="view-approval" class="hidden">
         <div class="approval-container">
           <h2 class="section-title" id="approval-title-text">Persetujuan Pengajuan</h2>
@@ -578,7 +620,10 @@
   <div class="modal__sheet">
     <div class="modal__handle"></div>
     <div class="modal__header">
-      <h2 class="modal__title">Ganti Password</h2>
+      <h2 class="modal__title" id="pw-judul">Ganti Password</h2>
+    </div>
+    <div id="pw-info-wajib" class="info-box info-box--warning hidden" style="margin-bottom:12px;">
+      <p>Password Anda dibuat oleh admin. Demi keamanan, buat password baru sebelum melanjutkan.</p>
     </div>
     <form id="form-ganti-password" style="display:flex;flex-direction:column;gap:14px;">
       <div class="form-group">
@@ -593,7 +638,7 @@
         <label class="form-label" for="pw-ulang">Ulangi password baru</label>
         <input type="password" class="form-input" id="pw-ulang" autocomplete="new-password" minlength="8" required>
       </div>
-      <label style="display:flex;align-items:center;gap:8px;font-size:0.85rem;color:var(--text-muted);">
+      <label style="display:flex;align-items:center;gap:8px;font-size:0.85rem;color:var(--text-secondary);">
         <input type="checkbox" id="pw-tampil"> Tampilkan password
       </label>
       <div id="pw-error" class="error-msg hidden"></div>
@@ -602,6 +647,57 @@
         <button type="submit" class="btn-primary" id="btn-simpan-password" style="flex:1;">Simpan</button>
       </div>
     </form>
+  </div>
+</div>
+
+<!-- ========== MODAL ADMIN: KARYAWAN ========== -->
+<div id="modal-admin-karyawan" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="admin-form-judul">
+  <div class="modal__sheet">
+    <div class="modal__handle"></div>
+    <div class="modal__header"><h2 class="modal__title" id="admin-form-judul">Karyawan</h2></div>
+    <form id="form-admin-karyawan" style="display:flex;flex-direction:column;gap:12px;">
+      <div class="form-group"><label class="form-label" for="af-nip">NRK *</label><input class="form-input" id="af-nip" required></div>
+      <div class="form-group"><label class="form-label" for="af-nama">Nama lengkap *</label><input class="form-input" id="af-nama" required></div>
+      <div class="form-group"><label class="form-label" for="af-email">Email perusahaan * (@gos.co.id)</label><input type="email" class="form-input" id="af-email" required></div>
+      <div class="form-group"><label class="form-label" for="af-departemen">Departemen</label><input class="form-input" id="af-departemen"></div>
+      <div class="form-group"><label class="form-label" for="af-jabatan">Jabatan</label><input class="form-input" id="af-jabatan"></div>
+      <div class="form-group"><label class="form-label" for="af-atasan">Atasan</label><select class="form-input" id="af-atasan"></select></div>
+      <div class="form-group"><label class="form-label" for="af-status">Status</label>
+        <select class="form-input" id="af-status"><option value="Aktif">Aktif</option><option value="Tidak Aktif">Nonaktif (tidak bisa login)</option></select></div>
+      <div id="af-error" class="error-msg hidden" role="alert"></div>
+      <div style="display:flex;gap:10px;">
+        <button type="button" class="btn-secondary" id="btn-af-batal" style="flex:1;">Batal</button>
+        <button type="submit" class="btn-primary" id="btn-af-simpan" style="flex:1;">Simpan</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ========== MODAL ADMIN: AKUN LOGIN ========== -->
+<div id="modal-admin-akun" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="akun-judul">
+  <div class="modal__sheet">
+    <div class="modal__handle"></div>
+    <div class="modal__header"><h2 class="modal__title" id="akun-judul">Akun Login</h2></div>
+    <div id="akun-konfirmasi">
+      <p id="akun-teks" style="margin-bottom:16px;"></p>
+      <div id="akun-error" class="error-msg hidden" role="alert" style="margin-bottom:12px;"></div>
+      <div style="display:flex;gap:10px;">
+        <button class="btn-secondary" id="btn-akun-batal" style="flex:1;">Batal</button>
+        <button class="btn-primary" id="btn-akun-lanjut" style="flex:1;">Lanjutkan</button>
+      </div>
+    </div>
+    <div id="akun-hasil" class="hidden">
+      <p>Akun: <strong id="akun-hasil-email"></strong></p>
+      <label class="form-label" for="akun-hasil-password" style="margin-top:12px;display:block;">Password sementara</label>
+      <div style="display:flex;gap:8px;">
+        <input class="form-input" id="akun-hasil-password" readonly style="font-family:'JetBrains Mono',monospace;">
+        <button class="btn-secondary" id="btn-akun-salin" type="button">Salin</button>
+      </div>
+      <div class="info-box info-box--warning" style="margin:14px 0;">
+        <p>Password ini <strong>hanya tampil sekali</strong>. Salin dan sampaikan lewat saluran aman. Karyawan wajib menggantinya saat login pertama.</p>
+      </div>
+      <button class="btn-primary" id="btn-akun-selesai" style="width:100%;">Selesai</button>
+    </div>
   </div>
 </div>
 

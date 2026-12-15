@@ -12,6 +12,7 @@ before(async () => {
   await db.exec(`
     create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
     create schema auth;
+    create table auth.users (id uuid default gen_random_uuid(), email text, last_sign_in_at timestamptz);
     create function auth.jwt() returns jsonb language sql stable as
       $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
     grant usage on schema public, auth to anon, authenticated, service_role;
@@ -142,5 +143,35 @@ test('login_log: berhasil & gagal tercatat, email asing tidak, tertutup dari API
   await db.exec('reset role');
   const rows = await q('select email, nama, berhasil from login_log order by id');
   assert.deepEqual(rows, [{ email: 'b@t.id', nama: 'B', berhasil: true }, { email: 'b@t.id', nama: 'B', berhasil: false }]);
-  await as('su@t.id', () => gagal(db.query('select * from login_log'), /permission denied/));
+  assert.equal((await as('su@t.id', () => q('select * from login_log'))).length, 2);   // superuser boleh baca
+  assert.equal((await as('b@t.id', () => q('select * from login_log'))).length, 0);    // lainnya: tak ada baris
+});
+
+test('riwayat_perubahan: tercatat otomatis, hanya superuser yang membaca', async () => {
+  await db.exec(`delete from riwayat_perubahan`);
+  await as('su@t.id', () => db.query(`update karyawan set email_atasan='x@t.id', jabatan='Staff' where nrk='3'`));
+  await db.query(`select set_config('request.jwt.claims', '', false)`);                      // koneksi Dashboard: tanpa identitas JWT
+  await db.exec(`update karyawan set departemen='IT' where nrk='3'`);
+  await as('a@t.id', () => db.query(`insert into karyawan (nrk,nama,email,email_atasan) values ('77','Baru','baru@t.id','a@t.id')`));
+  const r = await q(`select oleh, aksi, kunci, detail from riwayat_perubahan order by id`);
+  assert.deepEqual(r.map(x => [x.oleh, x.aksi, x.kunci]), [['su@t.id','ubah','3'], ['dashboard/sistem','ubah','3'], ['a@t.id','tambah','77']]);
+  assert.deepEqual(r[0].detail, { email_atasan: { dari: 'a@t.id', ke: 'x@t.id' }, jabatan: { dari: '', ke: 'Staff' } });
+  assert.equal(r[2].detail.nama, 'Baru');
+  assert.equal((await as('su@t.id', () => q('select * from riwayat_perubahan'))).length, 3);
+  assert.equal((await as('a@t.id', () => q('select * from riwayat_perubahan'))).length, 0);
+  // tandai_notified tidak membuat catatan; perubahan status membuatnya
+  await db.exec(`delete from riwayat_perubahan`);
+  const [{ id }] = await as('b@t.id', () => q(`select id from ajukan_permohonan('WFA', array['2026-07-01']::date[], 'x')`));
+  await as('b@t.id', () => db.query(`select tandai_notified($1)`, [id]));
+  assert.equal((await q('select * from riwayat_perubahan')).length, 0);
+  await as('x@t.id', () => db.query(`select proses_permohonan($1,'Rejected')`, [id])).catch(() => {});
+});
+
+test('admin_daftar_akun & service_role', async () => {
+  await db.exec(`insert into auth.users (email) values ('a@t.id')`);
+  assert.deepEqual((await as('su@t.id', () => q('select email from admin_daftar_akun()'))).map(r => r.email), ['a@t.id']);
+  await as('a@t.id', () => gagal(db.query('select * from admin_daftar_akun()'), /Hanya superuser/));
+  await db.exec('set role service_role');
+  assert.ok((await q('select count(*)::int n from karyawan'))[0].n > 5);   // service_role melewati RLS
+  await db.exec('reset role');
 });

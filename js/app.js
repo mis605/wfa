@@ -11,8 +11,10 @@ import authService from './auth.js';
 import dataService from './data.js';
 import {
   formatTanggal, formatJam, formatTanggalPendek,
-  hitungDurasi, showToast, setLoading, getTodayString
+  hitungDurasi, showToast, setLoading, getTodayString,
+  escapeHtml, openModal, closeModal
 } from './utils.js';
+import { initAdmin, bukaAdmin } from './admin.js';
 
 const RADIO_ID_BY_TIPE = { WFO: 'radio-wfo', WFA: 'radio-wfa', Visit: 'radio-visit' };
 
@@ -44,6 +46,7 @@ const views = {
   absen: document.getElementById('view-absen'),
   request: document.getElementById('view-request'),
   approval: document.getElementById('view-approval'),
+  admin: document.getElementById('view-admin'),
   loading: document.getElementById('view-loading'),
 };
 
@@ -64,21 +67,6 @@ function showView(viewName) {
     el.classList.toggle('nav__item--active', el.dataset.nav === viewName);
     el.classList.toggle('topbar-nav__item--active', el.dataset.nav === viewName);
   });
-}
-
-// Semua modal pakai animasi show/hide yang sama — satu tempat untuk keduanya
-function openModal(id) {
-  const modal = document.getElementById(id);
-  if (!modal) return;
-  modal.classList.remove('hidden');
-  modal.classList.add('modal--show');
-}
-
-function closeModal(id) {
-  const modal = document.getElementById(id);
-  if (!modal) return;
-  modal.classList.remove('modal--show');
-  setTimeout(() => modal.classList.add('hidden'), 300);
 }
 
 // ============================================================
@@ -170,6 +158,10 @@ async function loadUserSession() {
       return;
     }
 
+    // Menu Admin MIS hanya untuk superuser (hak sebenarnya dijaga database & Edge Function)
+    state.isSuperuser = await dataService.isSuperuser().catch(() => false);
+    document.getElementById('btn-menu-admin')?.classList.toggle('hidden', !state.isSuperuser);
+
     const photoUrl = await authService.getUserPhoto();
     const initials = getInitials(state.karyawan.nama);
     // Isi info dropdown
@@ -182,6 +174,9 @@ async function loadUserSession() {
       if (photoUrl) { el.style.backgroundImage = `url(${photoUrl})`; el.textContent = ''; }
       else { el.style.backgroundImage = 'none'; el.textContent = initials; }
     });
+
+    // Akun baru / hasil reset MIS: wajib ganti password sebelum memakai aplikasi
+    if (authService.wajibGanti()) bukaGantiPassword(true);
 
     // NO.7 — Cek request yang ditolak sejak terakhir login (non-blocking)
     checkRejectedRequests().catch(err => console.warn('checkRejectedRequests failed silently:', err.message));
@@ -287,7 +282,7 @@ function showRejectedNotification(rejectedList) {
       <div class="rejected-notif-item">
         <span class="tipe-badge tipe-badge--${(req.tipe||'WFA').toLowerCase()}">${req.tipe || 'WFA'}</span>
         <span class="rejected-notif-tanggal">${dates}</span>
-        ${req.catatanAtasan ? `<span class="rejected-notif-catatan">"${req.catatanAtasan}"</span>` : ''}
+        ${req.catatanAtasan ? `<span class="rejected-notif-catatan">"${escapeHtml(req.catatanAtasan)}"</span>` : ''}
       </div>
     `;
   }).join('');
@@ -365,7 +360,7 @@ async function loadCalendar(offset = 0) {
     container.innerHTML = `
       <div class="calendar-error-state">
         <p>⚠️ Gagal memuat kalender</p>
-        <p style="font-size:0.8rem;margin-top:4px;">${err.message}</p>
+        <p style="font-size:0.8rem;margin-top:4px;">${escapeHtml(err.message)}</p>
         <button class="btn-sm" onclick="loadCalendar()" style="margin-top:12px;">Coba Lagi</button>
       </div>`;
   }
@@ -411,10 +406,10 @@ function renderCalendarGrid(month, year) {
 
     const entries = [
       ...absenOnDay.map(w => ({
-        html: `<span class="calendar-entry calendar-entry--${(w.tipe || 'WFO').toLowerCase()}" title="${w.nama} - ${w.tipe||'WFO'}">${getShortName(w.nama)}</span>`
+        html: `<span class="calendar-entry calendar-entry--${(w.tipe || 'WFO').toLowerCase()}" title="${escapeHtml(w.nama)} - ${w.tipe||'WFO'}">${escapeHtml(getShortName(w.nama))}</span>`
       })),
       ...pendingOnDay.map(w => ({
-        html: `<span class="calendar-entry calendar-entry--pending" title="${w.nama} - Belum Absen (${w.tipe})">${getShortName(w.nama)}*</span>`
+        html: `<span class="calendar-entry calendar-entry--pending" title="${escapeHtml(w.nama)} - Belum Absen (${w.tipe})">${escapeHtml(getShortName(w.nama))}*</span>`
       }))
     ];
 
@@ -463,8 +458,8 @@ function openCalendarDetailModal(dateStr) {
         return `
           <div class="calendar-detail-item">
             <div class="calendar-detail-item__left">
-              <strong>${w.nama}</strong>
-              <span style="color:var(--text-muted);font-size:0.72rem;font-family:var(--font-mono);">NIP: ${w.nip}</span>
+              <strong>${escapeHtml(w.nama)}</strong>
+              <span style="color:var(--text-muted);font-size:0.72rem;font-family:var(--font-mono);">NIP: ${escapeHtml(w.nip)}</span>
             </div>
             <div class="calendar-detail-item__right">
               <span class="tipe-badge tipe-badge--${tipeClass}">${w.tipe||'WFO'}</span>
@@ -482,8 +477,8 @@ function openCalendarDetailModal(dateStr) {
       html += pendingOnDay.map(w => `
         <div class="calendar-detail-item">
           <div class="calendar-detail-item__left">
-            <strong>${w.nama}</strong>
-            <span style="color:var(--text-muted);font-size:0.72rem;font-family:var(--font-mono);">NIP: ${w.nip}</span>
+            <strong>${escapeHtml(w.nama)}</strong>
+            <span style="color:var(--text-muted);font-size:0.72rem;font-family:var(--font-mono);">NIP: ${escapeHtml(w.nip)}</span>
           </div>
           <div class="calendar-detail-item__right">
             <span class="tipe-badge tipe-badge--${(w.tipe||'WFA').toLowerCase()}">${w.tipe}</span>
@@ -1107,9 +1102,9 @@ function renderTimList() {
       <div class="tim-item" data-id="${k.id}">
         <div class="${avatarClass}">${initials}</div>
         <div class="tim-item__info">
-          <div class="tim-item__name" title="${k.nama}">${k.nama}${!isAktif ? ' <span style="font-size:0.68rem;color:var(--text-muted);">(Nonaktif)</span>' : ''}</div>
-          <div class="tim-item__meta" title="${k.jabatan || ''} · ${k.departemen || ''}">${k.jabatan || '-'} · ${k.departemen || '-'}</div>
-          <div class="tim-item__meta" title="${k.email}" style="font-family:var(--font-mono);font-size:0.68rem;">${k.email}</div>
+          <div class="tim-item__name" title="${escapeHtml(k.nama)}">${escapeHtml(k.nama)}${!isAktif ? ' <span style="font-size:0.68rem;color:var(--text-muted);">(Nonaktif)</span>' : ''}</div>
+          <div class="tim-item__meta" title="${escapeHtml(k.jabatan)} · ${escapeHtml(k.departemen)}">${escapeHtml(k.jabatan) || '-'} · ${escapeHtml(k.departemen) || '-'}</div>
+          <div class="tim-item__meta" title="${escapeHtml(k.email)}" style="font-family:var(--font-mono);font-size:0.68rem;">${escapeHtml(k.email)}</div>
         </div>
         <div class="tim-item__actions">
           <button class="btn-tim-edit" data-id="${k.id}" title="Edit"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
@@ -1279,14 +1274,28 @@ async function konfirmasiHapusAnggota() {
   }
 }
 
+// wajib = true: dari login pertama / reset MIS, tidak bisa dibatalkan
+function bukaGantiPassword(wajib) {
+  document.getElementById('btn-batal-password').classList.toggle('hidden', wajib);
+  document.getElementById('pw-judul').textContent = wajib ? 'Buat Password Baru' : 'Ganti Password';
+  document.getElementById('pw-info-wajib').classList.toggle('hidden', !wajib);
+  openModal('modal-ganti-password');
+}
+
 function bindEvents() {
   // Ganti password
   const pwIds = ['pw-lama', 'pw-baru', 'pw-ulang'];
   const tutupPw = () => { closeModal('modal-ganti-password'); document.getElementById('form-ganti-password').reset(); document.getElementById('pw-error').classList.add('hidden'); pwIds.forEach(id => { document.getElementById(id).type = 'password'; }); };
   document.getElementById('btn-menu-password')?.addEventListener('click', () => {
     document.getElementById('user-dropdown')?.classList.add('hidden');
-    openModal('modal-ganti-password');
+    bukaGantiPassword(false);
   });
+  document.getElementById('btn-menu-admin')?.addEventListener('click', () => {
+    document.getElementById('user-dropdown')?.classList.add('hidden');
+    showView('admin');
+    bukaAdmin();
+  });
+  initAdmin();
   document.getElementById('btn-batal-password')?.addEventListener('click', tutupPw);
   document.getElementById('pw-tampil')?.addEventListener('change', (e) => {
     pwIds.forEach(id => { document.getElementById(id).type = e.target.checked ? 'text' : 'password'; });

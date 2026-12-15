@@ -52,10 +52,14 @@ function showToast(message, type = 'info', duration = 3500) {
     info: 'ℹ',
   };
 
-  toast.innerHTML = `
-    <span class="toast__icon">${icons[type] || icons.info}</span>
-    <span class="toast__msg">${message}</span>
-  `;
+  // textContent (bukan innerHTML): pesan sering memuat nama/pesan error dari data pengguna
+  const icon = document.createElement('span');
+  icon.className = 'toast__icon';
+  icon.textContent = icons[type] || icons.info;
+  const msg = document.createElement('span');
+  msg.className = 'toast__msg';
+  msg.textContent = message;
+  toast.append(icon, msg);
 
   container.appendChild(toast);
   
@@ -84,7 +88,28 @@ function getTodayString() {
   return new Date().toLocaleDateString('en-CA');
 }
 
+// Wajib dipakai untuk data pengguna (nama, catatan, email) yang disisipkan ke innerHTML.
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// Semua modal pakai animasi show/hide yang sama
+function openModal(id) {
+  const modal = document.getElementById(id);
+  if (!modal) return;
+  modal.classList.remove('hidden');
+  modal.classList.add('modal--show');
+}
+
+function closeModal(id) {
+  const modal = document.getElementById(id);
+  if (!modal) return;
+  modal.classList.remove('modal--show');
+  setTimeout(() => modal.classList.add('hidden'), 300);
+}
+
 export {
   formatTanggal, formatJam, formatTanggalPendek,
-  hitungDurasi, showToast, setLoading, getTodayString
+  hitungDurasi, showToast, setLoading, getTodayString,
+  escapeHtml, openModal, closeModal
 };

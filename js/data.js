@@ -188,5 +188,41 @@ class DataService {
   }
 }
 
+// ============================================================
+// ADMIN (superuser) — dijaga RLS / fungsi database; UI hanya menampilkan menunya untuk superuser
+// ============================================================
+DataService.prototype.isSuperuser = async function () {
+  const c = await db();
+  return ok(await c.rpc('is_superuser')) === true;
+};
+
+// Map email -> login terakhir (string WIB atau null) untuk akun yang sudah ada
+DataService.prototype.adminDaftarAkun = async function () {
+  const c = await db();
+  return new Map(ok(await c.rpc('admin_daftar_akun')).map(a => [a.email, a.login_terakhir]));
+};
+
+DataService.prototype.getRiwayatPerubahan = async function (limit = 100) {
+  const c = await db();
+  return ok(await c.from('riwayat_perubahan').select('*').order('id', { ascending: false }).limit(limit));
+};
+
+DataService.prototype.getRiwayatLogin = async function (limit = 100) {
+  const c = await db();
+  return ok(await c.from('login_log').select('*').order('id', { ascending: false }).limit(limit));
+};
+
+// Buat akun login / reset password lewat Edge Function (kunci service_role tetap di server).
+DataService.prototype.aturAkun = async function (email) {
+  const c = await db();
+  const { data, error } = await c.functions.invoke('admin-akun', { body: { email } });
+  if (error) {
+    let pesan = error.message;
+    try { pesan = (await error.context.json()).error || pesan; } catch { /* pakai pesan bawaan */ }
+    throw new Error(pesan);
+  }
+  return data; // { email, password, hasil }
+};
+
 const dataService = new DataService();
 export default dataService;

@@ -1,299 +1,119 @@
 # AttendHQ — Sistem Presensi Head Office
 
-Aplikasi presensi digital untuk karyawan **Head Office PT. GOS INDORAYA**, dibangun sebagai **Progressive Web App (PWA)** yang terintegrasi penuh dengan ekosistem **Microsoft 365**. Mendukung tiga tipe kehadiran: WFO, WFA, dan Visit.
+Aplikasi presensi digital untuk karyawan **Head Office PT. GOS INDORAYA**, dibangun sebagai **Progressive Web App (PWA)** di atas **Supabase** (Postgres + Auth). Mendukung tiga tipe kehadiran: WFO, WFA, dan Visit.
+
+> Riwayat pemindahan dari Microsoft 365/SharePoint, keputusan desain, dan checklist peralihan: [`docs/MIGRASI-SUPABASE.md`](docs/MIGRASI-SUPABASE.md).
 
 ---
 
-## ✨ Fitur Utama
+## Fitur Utama
 
 | Fitur | Deskripsi |
 |-------|-----------|
-| 🔐 **SSO Microsoft 365** | Login menggunakan akun email perusahaan via Azure AD / Entra ID |
-| 📅 **Kalender Kehadiran** | Tampilan kalender real-time dengan badge tipe kehadiran (WFO/WFA/Visit) dan indikator belum absen |
-| 🕒 **Absen Digital** | Absen masuk & keluar dengan pilihan tipe, konfirmasi modal, dan progress bar |
-| ✍️ **Pengajuan WFA & Visit** | Pengajuan multi-tanggal langsung dari app; notifikasi email otomatis ke atasan; auto-approve |
-| 🔔 **Notifikasi In-app** | Notifikasi otomatis jika pengajuan dibatalkan/ditolak atasan saat login berikutnya. Status tersimpan di SharePoint (`Notified_User`) — tidak muncul lagi di device manapun |
-| 👥 **Manajemen Tim** | Atasan dapat menambah, mengedit, dan menghapus anggota tim langsung dari aplikasi. NIK otomatis terisi dari nilai tertinggi yang ada |
-| 📲 **PWA** | Bisa diinstal di home screen HP (Android & iOS) seperti aplikasi native |
-| ⚡ **Performa Optimal** | Server-side filter via Graph API `$filter` + in-memory cache 5 menit |
+| **Login** | Email perusahaan + password (Supabase Auth). Opsi "Ingat saya", ganti password sendiri, wajib ganti password untuk akun baru/hasil reset. Keluar otomatis setelah 30 hari tidak dipakai. |
+| **Kalender Kehadiran** | Badge WFO/WFA/Visit per hari dan penanda belum absen. Staf melihat dirinya dan rekan satu atasan, atasan melihat anak buah, superuser melihat semua. |
+| **Absen Digital** | Absen masuk & keluar. Status (Tepat Waktu/Terlambat Ringan/Terlambat) dan minimal 9 jam kerja dihitung **di server** memakai jam WIB. |
+| **Pengajuan WFA & Visit** | Multi-tanggal, otomatis disetujui. Atasan dapat membatalkan/menolak; pemohon diberi notifikasi di dalam aplikasi. |
+| **Kelola Tim** | Atasan menambah, mengubah, dan menonaktifkan anggota timnya. |
+| **Admin MIS** | Khusus superuser: cek data karyawan & atasan (peringatan otomatis), tambah/ubah/nonaktifkan, buat akun login & reset password, riwayat perubahan data, riwayat login. |
+| **PWA** | Dapat dipasang di layar utama HP (Android & iOS). |
 
----
-
-## 🏗️ Arsitektur
+## Arsitektur
 
 ```
-AttendHQ (Frontend SPA/PWA)
-    │
-    ├── Microsoft Authentication Library (MSAL.js)
-    │       └── Azure AD / Entra ID
-    │
-    └── Microsoft Graph API
-            ├── SharePoint List: Absensi
-            ├── SharePoint List: Karyawan
-            └── SharePoint List: Permohonan WFA
+Browser (SPA/PWA, vanilla JS)
+   │  supabase-js (kunci publishable)
+   ▼
+Supabase
+ ├─ Auth            : email + password
+ ├─ Postgres + RLS  : karyawan, absensi, permohonan, superuser, login_log, riwayat_perubahan, email_outbox
+ ├─ Fungsi SQL      : absen_masuk/keluar, ajukan_permohonan, proses_permohonan, ... (aturan bisnis)
+ └─ Edge Function   : admin-akun (buat akun / reset password; kunci service_role hanya di server)
 ```
 
-**Backend-less architecture** — seluruhnya mengandalkan ekosistem Microsoft 365 yang sudah dimiliki organisasi. Tidak membutuhkan server tambahan.
+Prinsip: **aturan akses dan aturan bisnis dijaga di database**, bukan di browser. Browser hanya menampilkan.
 
----
-
-## 📂 Struktur File
+## Struktur Folder
 
 ```
-attendhq/
-├── index.html              # SPA utama — semua view ada di sini
-├── manifest.json           # Konfigurasi PWA (nama, ikon, shortcuts)
-├── sw.js                   # Service Worker untuk PWA
-├── css/
-│   └── style.css           # Styling utama (dark theme)
-├── js/
-│   ├── app.js              # Logika UI, flow tab, event binding
-│   ├── graph.js            # Microsoft Graph API service (absensi, request, email)
-│   ├── auth.js             # MSAL authentication handler
-│   ├── config.js           # Konfigurasi (Client ID, List ID, jam kerja, superuser)
-│   ├── utils.js            # Helper: format tanggal, toast, loading, getTodayString
-│   └── msal-browser.min.js # MSAL.js library (lokal, bypass AdBlocker)
-└── icons/
-    ├── icon.svg
-    ├── icon-192.png
-    └── icon-512.png
+index.html, manifest.json, sw.js   SPA, konfigurasi PWA, service worker
+css/style.css                      tema gelap
+js/app.js                          alur UI (kalender, absen, request, tim)
+js/admin.js                        halaman Admin MIS
+js/auth.js                         login, sesi, ganti password
+js/data.js                         seluruh akses data (pengganti graph.js lama)
+js/config.js                       URL + kunci publishable Supabase
+js/utils.js                        helper (format, toast, modal, escapeHtml)
+js/supabase.min.js                 supabase-js (disimpan lokal)
+supabase/migrations/               skema database (satu-satunya cara mengubah struktur)
+supabase/functions/admin-akun/     Edge Function admin
+supabase/scripts/                  akun.mjs, impor-csv.mjs, backup.mjs
+supabase/tests/                    tes database (pglite, tanpa Docker)
+docs/                              catatan keputusan & peralihan
 ```
 
----
-
-## ⚙️ Setup & Deployment
-
-### 1. Registrasi App di Azure Portal
-
-1. Buka [Microsoft Entra ID](https://portal.azure.com/) → **App registrations** → **New registration**
-2. Beri nama (misal: `AttendHQ`)
-3. **Supported account types**: *Accounts in this organizational directory only*
-4. **Redirect URI**: pilih tipe **Single-page application (SPA)**, masukkan URL hosting (contoh: `https://org.github.io/attendhq/`)
-5. Klik **Register**, salin **Application (client) ID** dan **Directory (tenant) ID**
-
-### 2. Konfigurasi API Permissions
-
-Di halaman app yang baru dibuat → **API permissions** → **Add a permission** → **Microsoft Graph** → **Delegated permissions**, tambahkan:
-
-- `User.Read`
-- `Sites.ReadWrite.All`
-- `Mail.Send`
-
-Klik **Grant admin consent** agar user tidak perlu approve satu per satu.
-
-### 3. Persiapan SharePoint Lists
-
-Buat tiga List di SharePoint site organisasi dengan kolom berikut:
-
-**List: Absensi**
-| Kolom | Tipe | Keterangan |
-|-------|------|-----------|
-| Title | Single line | Diisi NIP/NRK (auto oleh sistem) |
-| Nama | Single line | Nama karyawan |
-| Tanggal | Single line | Format `YYYY-MM-DD` — **aktifkan Indexed** |
-| Jam_Masuk | Single line | Format `HH:MM:SS` |
-| Jam_Keluar | Single line | Format `HH:MM:SS` |
-| Status | Single line | `Tepat Waktu` / `Terlambat Ringan` / `Terlambat` |
-| Tipe | Single line | `WFO` / `WFA` / `Visit` |
-| Keterangan | Multiple lines | Catatan tambahan (opsional) |
-
-**List: Karyawan**
-| Kolom | Tipe | Keterangan |
-|-------|------|-----------|
-| Title | Single line | NIP/NRK |
-| Nama | Single line | Nama lengkap |
-| Email | Single line | Email Microsoft 365 |
-| Jabatan | Single line | |
-| Departemen | Single line | |
-| Status_Aktif | Single line | `Aktif` / `Tidak Aktif` |
-| Email_Atasan | Single line | Email atasan langsung |
-
-**List: Permohonan WFA**
-| Kolom | Tipe | Keterangan |
-|-------|------|-----------|
-| Title | Single line | NIP/NRK (auto) |
-| Nama | Single line | |
-| Email_User | Single line | Email pemohon |
-| Tanggal_WFA | Single line | Tanggal dipisah koma: `2026-06-01, 2026-06-02` |
-| Tipe | Single line | `WFA` / `Visit` |
-| Status | Single line | `Approved` / `Rejected` |
-| Email_Atasan | Single line | Email atasan |
-| Catatan_User | Multiple lines | Alasan pengajuan |
-| Catatan_Atasan | Multiple lines | Catatan penolakan (opsional) |
-| Notified_User | Single line | `true` jika user sudah melihat notifikasi penolakan — **wajib ada**, diisi sistem otomatis |
-
-> **Tips performa**: Aktifkan **Indexed columns** pada kolom `Tanggal` di list Absensi.
-> Caranya: SharePoint list → Settings → Indexed columns → Create a new index → pilih `Tanggal`.
-
-### 4. Konfigurasi `js/config.js`
-
-```javascript
-const APP_CONFIG = {
-  // Azure AD
-  clientId: "MASUKKAN_CLIENT_ID",
-  tenantId: "MASUKKAN_TENANT_ID",
-
-  // Redirect URI (otomatis mengikuti URL hosting)
-  redirectUri: window.location.origin + window.location.pathname,
-
-  // SharePoint
-  sharepointSiteId: "tenant.sharepoint.com,SITE_ID_1,SITE_ID_2",
-  listAbsensiId:       "GUID_LIST_ABSENSI",
-  listKaryawanId:      "GUID_LIST_KARYAWAN",
-  listPermohonanWfaId: "GUID_LIST_PERMOHONAN",
-
-  // Jam kerja (absen masuk FLEKSIBEL, keluar minimal 9 jam setelah masuk)
-  durasiKerjaJam:   9,      // minimal jam kerja sebelum bisa absen keluar
-  jamKeluarSelesai: "23:59",// batas akhir absen keluar (safety)
-  jamAcuanTepat:    "08:00",// acuan jam "Tepat Waktu" untuk status absensi
-  toleransiTerlambat: 15,   // menit toleransi setelah jamAcuanTepat
-
-  // Identitas perusahaan
-  namaPerusahaan: "PT. GOS INDORAYA",
-  logoPerusahaan: "",
-
-  // Email notifikasi (CC pada semua email keluar)
-  emailHrd: "hc.info@gos.co.id",
-  emailMis: "mis@gos.co.id",
-
-  // Akun yang dapat melihat SEMUA karyawan di Tab Kalender
-  calendarSuperuserEmails: [
-    "mis@gos.co.id",
-  ],
-};
-```
-
-Cara mendapatkan `sharepointSiteId` dan `listId`:
-
-```
-# Site ID
-GET https://graph.microsoft.com/v1.0/sites/{hostname}:/sites/{site-path}
-
-# List ID
-GET https://graph.microsoft.com/v1.0/sites/{siteId}/lists
-```
-
-Gunakan [Graph Explorer](https://developer.microsoft.com/en-us/graph/graph-explorer) untuk query ini.
-
-### 5. Menjalankan Lokal
+## Pengembangan
 
 ```bash
-# Python
-python3 -m http.server 5500
+# Jalankan lokal (statis)
+npx serve -l 5500 .            # buka http://localhost:5500
 
-# Node.js (npx)
-npx serve .
+# Tes database (Postgres WASM, tanpa Docker)
+cd supabase/tests && npm install && npm test
+
+# Database
+npx supabase login                         # sekali, di terminal biasa
+npx supabase db push --remote --dry-run    # lihat migration yang akan diterapkan
+npx supabase db push --remote --yes
+npx supabase functions deploy admin-akun --use-api --remote --yes
 ```
 
-Buka `http://localhost:5500`. Pastikan `http://localhost:5500` sudah ditambahkan ke **Redirect URI** di Azure Portal.
+Struktur database **hanya** diubah lewat file baru di `supabase/migrations/`. Data boleh diedit lewat Dashboard Supabase.
 
-### 6. Deployment
+## Operasional (MIS)
 
-Upload seluruh folder ke static hosting:
+| Tugas | Cara |
+|---|---|
+| Tambah karyawan + buat akun login | Menu avatar → **Admin MIS** → Tambah → lalu "Buat akun" (password sementara tampil sekali). |
+| Lupa password | Admin MIS → "Reset password". |
+| Nonaktifkan karyawan | Admin MIS → Ubah → Status Nonaktif (langsung tidak bisa login/melihat data). |
+| Buat/reset akun massal | `node supabase/scripts/akun.mjs sinkron --keluar <file.csv>` atau `reset --semua`. File berisi password: simpan di luar git, hapus setelah dibagikan. |
+| Backup data | `node supabase/scripts/backup.mjs [folder]` (lihat komentar di skrip). |
+| Siapa saja yang login / siapa mengubah apa | Admin MIS → tab Riwayat Login / Riwayat Perubahan. |
+| Tambah/cabut superuser | Dashboard Supabase → Table Editor → tabel `superuser`. |
+| **Pendaftaran publik harus dimatikan** | Dashboard → Authentication → Sign In / Providers → matikan "Allow new users to sign up". Akun hanya dibuat MIS. |
 
-- **GitHub Pages** — push ke branch `gh-pages` atau folder `/docs`
-- **Cloudflare Pages** — connect repo, build command kosong, output directory `/`
-- **Vercel / Netlify** — drag & drop folder atau connect repo
+## Hierarki Visibilitas
 
-Setelah deploy, tambahkan URL publik ke **Redirect URI** di Azure Portal (step 1).
+| Peran | Yang terlihat |
+|-------|---------------|
+| Staf | Diri sendiri + rekan satu atasan (jadwal saja; catatan pengajuan tetap privat) |
+| Atasan | Diri sendiri + anak buah langsung + rekan satu atasan |
+| Superuser (tabel `superuser`) | Semua karyawan |
 
----
+## Email Notifikasi (ditunda)
 
-## 🔑 Cara Mendapatkan SharePoint List ID
+Pengajuan WFA/Visit dan keputusan atasan masuk ke antrean `email_outbox` (status `pending`). Pengirim email (Resend + subdomain khusus) belum dipasang, jadi belum ada email terkirim; aplikasi tetap berjalan dan notifikasi di dalam aplikasi tetap aktif.
 
-1. Buka SharePoint list yang sudah dibuat
-2. Klik **Settings** (gear icon) → **List settings**
-3. Salin ID dari URL di address bar: `...settings.aspx?List=%7B**GUID-INI**%7D`
-4. Decode `%7B` → `{` dan `%7D` → `}`, atau gunakan Graph Explorer
+## Tipe Kehadiran
 
----
-
-## 👥 Hierarki Visibilitas Kalender
-
-| Role | Yang Terlihat di Kalender |
-|------|--------------------------|
-| Staff biasa | Diri sendiri + rekan satu atasan (peer) |
-| Atasan | Diri sendiri + seluruh bawahan langsung |
-| Superuser (`calendarSuperuserEmails`) | Semua karyawan |
-
----
-
-## 📧 Flow Email Notifikasi
-
-```
-User submit request WFA/Visit
-        │
-        ▼
-Status otomatis = Approved
-        │
-        ▼
-Email ke Atasan (To) + CC ke HRD, MIS, User
-  Subject: [WFA/Visit Notification] ... (Disetujui Otomatis)
-  Isi: detail pengajuan + tombol "Batalkan/Tolak"
-        │
-        ├── Atasan tidak klik → Selesai, user bisa absen
-        │
-        └── Atasan klik tombol merah → Buka AttendHQ → Form konfirmasi
-                │
-                ▼
-            Status = Rejected
-                │
-                ▼
-            Email ke User (To) + CC ke HRD, MIS
-              Subject: [WFA/Visit Status] ... DIBATALKAN/DITOLAK
-```
-
----
-
-## 🗂️ Tipe Kehadiran
-
-| Tipe | Keterangan | Perlu Pengajuan? |
+| Tipe | Keterangan | Perlu pengajuan? |
 |------|-----------|-----------------|
-| WFO | Work From Office — hadir di kantor | Tidak |
-| WFA | Work From Anywhere — bekerja dari luar kantor | Ya |
-| Visit | Kunjungan lapangan / meeting eksternal | Ya |
+| WFO | Hadir di kantor | Tidak |
+| WFA | Bekerja dari luar kantor | Ya |
+| Visit | Kunjungan lapangan/meeting eksternal | Ya |
 
----
+## Keamanan
 
-## 📱 Instalasi PWA
+- Kunci di `js/config.js` adalah kunci **publishable** (memang publik). Kunci `service_role`/`secret` **tidak boleh** masuk git atau browser.
+- Semua tabel memakai Row Level Security; tulis absen/pengajuan hanya lewat fungsi database.
+- Data pengguna yang tampil di halaman di-escape (`escapeHtml`); pesan toast memakai `textContent`.
+- Password disimpan sebagai hash bcrypt oleh Supabase Auth.
+- Perubahan data karyawan, status pengajuan, superuser, dan akun login tercatat otomatis di `riwayat_perubahan`.
 
-**Android (Chrome)**
-1. Buka link AttendHQ di Chrome
-2. Ketuk ⋮ → *Add to Home Screen*
-3. Ketuk *Tambahkan*
+## Deployment
 
-**iPhone/iPad (Safari)**
-1. Buka link AttendHQ di Safari
-2. Ketuk ikon Share → *Add to Home Screen*
-3. Ketuk *Tambahkan*
-
----
-
-## 🧩 Dependensi
-
-| Library | Versi | Keterangan |
-|---------|-------|-----------|
-| [MSAL.js](https://github.com/AzureAD/microsoft-authentication-library-for-js) | 3.x | Autentikasi Microsoft 365, disertakan lokal (`msal-browser.min.js`) |
-| Microsoft Graph API | v1.0 | Semua operasi data via REST |
-
-Tidak ada npm/bundler. Semua berjalan sebagai vanilla JS ES Modules langsung di browser.
-
----
-
-## 🔒 Catatan Keamanan
-
-- Seluruh data tersimpan di SharePoint organisasi — tidak ada server pihak ketiga
-- Token autentikasi dikelola oleh MSAL.js dengan mekanisme silent refresh
-- Auto-approve dilakukan di frontend; untuk keamanan lebih ketat di masa mendatang dapat dimigrasi ke Power Automate atau backend
-- Status notifikasi penolakan disimpan di kolom `Notified_User` SharePoint — tidak bergantung pada localStorage sehingga konsisten lintas device dan browser
-- `calendarSuperuserEmails` dikonfigurasi di `config.js` — pastikan hanya email yang terpercaya yang ditambahkan
-
----
-
-## 📋 Backlog
-
-- [ ] Reminder otomatis via Teams (Cloudflare Worker + Cron + Incoming Webhook)
-- [ ] Server-side approval via Power Automate (opsional, keamanan lebih ketat)
+GitHub Pages dari branch `main` (statis, tanpa build). Backend (Supabase) terpisah dari hosting. Branch `backup/main-sharepoint` dan tag `sharepoint-final` adalah versi lama berbasis SharePoint.
 
 ---
 

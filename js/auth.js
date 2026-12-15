@@ -16,6 +16,12 @@ const penyimpanan = {
   removeItem: (k) => { localStorage.removeItem(k); sessionStorage.removeItem(k); },
 };
 
+// Batas tidak aktif: sesi yang tidak dibuka selama 30 hari otomatis keluar (di aplikasi, bukan di Supabase;
+// batas bawaan Supabase hanya ada di paket berbayar). Hanya pagar untuk pengguna biasa.
+const TERAKHIR = 'attendhq_terakhir';
+const BATAS_TIDAK_AKTIF_MS = 30 * 24 * 60 * 60 * 1000;
+const tandaiAktif = () => localStorage.setItem(TERAKHIR, String(Date.now()));
+
 class AuthService {
   constructor() {
     this.client = null;
@@ -32,6 +38,13 @@ class AuthService {
     // Sesi tersimpan di localStorage & diperbarui otomatis oleh supabase-js
     const { data } = await this.client.auth.getSession();
     this.session = data.session;
+    const terakhir = Number(localStorage.getItem(TERAKHIR) || 0);
+    if (this.session && terakhir && Date.now() - terakhir > BATAS_TIDAK_AKTIF_MS) {
+      await this.client.auth.signOut();
+      this.session = null;
+    }
+    tandaiAktif();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) tandaiAktif(); });
     this.client.auth.onAuthStateChange((_event, session) => { this.session = session; });
     this.initialized = true;
   }
@@ -64,7 +77,7 @@ class AuthService {
     if (String(baru).length < 8) throw new Error('Password baru minimal 8 karakter.');
     const { error: e1 } = await this.client.auth.signInWithPassword({ email, password: lama });
     if (e1) throw new Error('Password lama salah.');
-    const { error } = await this.client.auth.updateUser({ password: baru });
+    const { error } = await this.client.auth.updateUser({ password: baru, data: { wajib_ganti: false } });
     if (error) throw new Error(error.message);
   }
 
@@ -72,6 +85,11 @@ class AuthService {
     await this.init();
     await this.client.auth.signOut();
     this.session = null;
+  }
+
+  // Akun baru / hasil reset MIS: wajib ganti password saat login pertama
+  wajibGanti() {
+    return this.session?.user?.user_metadata?.wajib_ganti === true;
   }
 
   isLoggedIn() {

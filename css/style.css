@@ -1900,3 +1900,30 @@ select:focus-visible,
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ============================================================
+   ADMIN MIS
+   ============================================================ */
+.admin-tabs { display: flex; gap: 6px; margin: 12px 0; overflow-x: auto; }
+.admin-tab { background: var(--bg-card); color: var(--text-secondary); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 14px; cursor: pointer; white-space: nowrap; font: inherit; }
+.admin-tab--active { background: var(--accent-dim); color: var(--accent); border-color: var(--accent); }
+.admin-ringkasan { color: var(--text-secondary); margin: 8px 0 12px; font-size: 0.9rem; }
+.admin-ringkasan--warn { color: var(--yellow); }
+.admin-toolbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.admin-toolbar .form-input { flex: 1; min-width: 180px; }
+.admin-cek { display: flex; align-items: center; gap: 6px; color: var(--text-secondary); font-size: 0.85rem; }
+.admin-tabel-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+.admin-tabel { width: 100%; border-collapse: collapse; font-size: 0.85rem; min-width: 760px; }
+.admin-tabel th { text-align: left; color: var(--text-secondary); font-weight: 500; padding: 10px 12px; background: var(--bg-surface); border-bottom: 1px solid var(--border); }
+.admin-tabel td { padding: 10px 12px; border-bottom: 1px solid var(--border-subtle); vertical-align: top; }
+.admin-tabel tr:last-child td { border-bottom: 0; }
+.admin-sub { color: var(--text-secondary); font-size: 0.75rem; margin-top: 2px; word-break: break-all; }
+.admin-warn { color: var(--yellow); font-size: 0.75rem; margin-top: 4px; }
+.admin-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; }
+.admin-badge--ok { background: var(--green-dim); color: var(--green); }
+.admin-badge--warn { background: var(--yellow-dim); color: var(--yellow); }
+.admin-badge--off { background: var(--red-dim); color: var(--red); }
+.admin-aksi { white-space: nowrap; }
+.admin-aksi .btn-sm + .btn-sm { margin-left: 6px; }
+.admin-nowrap { white-space: nowrap; }
+.admin-kosong { text-align: center; color: var(--text-secondary); padding: 24px !important; }
