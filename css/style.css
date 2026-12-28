@@ -1915,6 +1915,10 @@ select:focus-visible,
 .admin-tabel-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); }
 .admin-tabel { width: 100%; border-collapse: collapse; font-size: 0.85rem; min-width: 760px; }
 .admin-tabel th { text-align: left; color: var(--text-secondary); font-weight: 500; padding: 10px 12px; background: var(--bg-surface); border-bottom: 1px solid var(--border); }
+.admin-urut { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 0; min-height: 32px; white-space: nowrap; }
+.admin-urut::after { content: " ↕"; opacity: 0.4; }
+[aria-sort="ascending"] .admin-urut::after { content: " ▲"; opacity: 1; }
+[aria-sort="descending"] .admin-urut::after { content: " ▼"; opacity: 1; }
 .admin-tabel td { padding: 10px 12px; border-bottom: 1px solid var(--border-subtle); vertical-align: top; }
 .admin-tabel tr:last-child td { border-bottom: 0; }
 .admin-sub { color: var(--text-secondary); font-size: 0.75rem; margin-top: 2px; word-break: break-all; }

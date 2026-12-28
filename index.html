@@ -331,6 +331,11 @@
           <p id="admin-ringkasan" class="admin-ringkasan" role="status">Memuat...</p>
           <div class="admin-toolbar">
             <input type="search" class="form-input" id="admin-cari" placeholder="Cari nama, NRK, email..." aria-label="Cari karyawan">
+            <select class="form-input" id="admin-status" aria-label="Saring status" style="flex:0 0 auto;width:auto;min-width:150px;">
+              <option value="">Semua status</option>
+              <option value="Aktif">Aktif</option>
+              <option value="Nonaktif">Nonaktif</option>
+            </select>
             <label class="admin-cek"><input type="checkbox" id="admin-masalah"> Hanya yang perlu dicek</label>
             <button class="btn-primary" id="btn-admin-tambah" style="width:auto;padding:10px 16px;">+ Tambah</button>
             <button class="btn-secondary" id="btn-admin-massal" style="width:auto;padding:10px 16px;">Reset password massal</button>
@@ -343,7 +348,7 @@
           </div>
           <div class="admin-tabel-wrap" tabindex="0" role="region" aria-label="Tabel, geser untuk melihat kolom lain">
             <table class="admin-tabel">
-              <thead><tr><th scope="col"><input type="checkbox" id="admin-pilih-semua" aria-label="Pilih semua yang tampil"></th><th scope="col">NRK</th><th scope="col">Nama</th><th scope="col">Dept / Jabatan</th><th scope="col">Atasan</th><th scope="col">Status</th><th scope="col">Akun login</th><th scope="col">Aksi</th></tr></thead>
+              <thead><tr><th scope="col"><input type="checkbox" id="admin-pilih-semua" aria-label="Pilih semua yang tampil"></th><th scope="col" aria-sort="none"><button type="button" class="admin-urut" data-urut="nip">NRK</button></th><th scope="col" aria-sort="none"><button type="button" class="admin-urut" data-urut="nama">Nama</button></th><th scope="col" aria-sort="none"><button type="button" class="admin-urut" data-urut="dept">Dept / Jabatan</button></th><th scope="col" aria-sort="none"><button type="button" class="admin-urut" data-urut="atasan">Atasan</button></th><th scope="col" aria-sort="none"><button type="button" class="admin-urut" data-urut="status">Status</button></th><th scope="col" aria-sort="none"><button type="button" class="admin-urut" data-urut="akun">Akun login</button></th><th scope="col">Aksi</th></tr></thead>
               <tbody id="admin-tbody-karyawan"></tbody>
             </table>
           </div>

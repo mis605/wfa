@@ -8,7 +8,7 @@ import dataService from './data.js';
 import { showToast, setLoading, escapeHtml as esc, openModal, closeModal } from './utils.js';
 
 const DOMAIN = '@gos.co.id';
-const S = { karyawan: [], akun: new Map(), tab: 'karyawan', cari: '', hanyaMasalah: false, edit: null, akunTarget: null, saya: '', tampil: [], massal: null, csv: '', pilih: new Set() };
+const S = { karyawan: [], akun: new Map(), tab: 'karyawan', cari: '', hanyaMasalah: false, edit: null, akunTarget: null, saya: '', tampil: [], massal: null, csv: '', pilih: new Set(), status: '', urut: '', arah: 1 };
 const $ = (id) => document.getElementById(id);
 
 const NAMA_KOLOM = {
@@ -49,6 +49,16 @@ function perangkat(ua) {
   return b || os ? [b, os].filter(Boolean).join(' · ') : (u.slice(0, 40) || '-');
 }
 
+// Nilai pembanding tiap kolom. Akun: belum punya < belum pernah login < login terlama -> terbaru.
+const NILAI_URUT = {
+  nip: (k) => k.nip,
+  nama: (k) => k.nama,
+  dept: (k) => `${k.departemen || ''} ${k.jabatan || ''}`,
+  atasan: (k, byEmail) => byEmail.get(k.emailAtasan)?.nama || k.emailAtasan || '',
+  status: (k) => k.statusAktif,
+  akun: (k) => (S.akun.has(k.email) ? `1${S.akun.get(k.email) || ''}` : '0'),
+};
+
 function renderKaryawan() {
   const byEmail = peta();
   const baris = S.karyawan.map(k => ({ k, masalah: cariMasalah(k, byEmail) }));
@@ -63,9 +73,17 @@ function renderKaryawan() {
   const q = S.cari.trim().toLowerCase();
   const tampil = baris.filter(({ k, masalah }) =>
     (!S.hanyaMasalah || masalah.length) &&
+    (!S.status || k.statusAktif === S.status) &&
     (!q || [k.nama, k.nip, k.email, k.departemen, k.jabatan].some(v => String(v || '').toLowerCase().includes(q)))
   );
 
+  if (S.urut) {
+    const nilai = NILAI_URUT[S.urut];
+    tampil.sort((a, b) => S.arah * String(nilai(a.k, byEmail) ?? '').localeCompare(String(nilai(b.k, byEmail) ?? ''), 'id', { numeric: true })
+      || String(a.k.nama).localeCompare(String(b.k.nama), 'id'));
+  }
+  document.querySelectorAll('[data-urut]').forEach(b => b.parentElement.setAttribute('aria-sort',
+    b.dataset.urut !== S.urut ? 'none' : S.arah > 0 ? 'ascending' : 'descending'));
   S.tampil = tampil.map(b => b.k);
   $('admin-tbody-karyawan').innerHTML = tampil.length ? tampil.map(({ k, masalah }) => {
     const atasan = byEmail.get(k.emailAtasan);
@@ -379,6 +397,12 @@ export function initAdmin() {
     });
   });
   $('admin-cari')?.addEventListener('input', (e) => { S.cari = e.target.value; renderKaryawan(); });
+  $('admin-status')?.addEventListener('change', (e) => { S.status = e.target.value; renderKaryawan(); });
+  document.querySelectorAll('[data-urut]').forEach(b => b.addEventListener('click', () => {
+    S.arah = S.urut === b.dataset.urut ? -S.arah : 1;
+    S.urut = b.dataset.urut;
+    renderKaryawan();
+  }));
   $('admin-masalah')?.addEventListener('change', (e) => { S.hanyaMasalah = e.target.checked; renderKaryawan(); });
   $('btn-admin-tambah')?.addEventListener('click', () => bukaForm(null));
   $('admin-tbody-karyawan')?.addEventListener('click', (e) => {
