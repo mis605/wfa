@@ -1,0 +1,25 @@
+# Menjaga proyek Supabase paket Free agar tidak dijeda karena 7 hari tanpa aktivitas.
+# Catatan: GitHub hanya menjalankan jadwal dari branch default (main), dan mematikannya
+# bila repo publik 60 hari tanpa commit (aktifkan lagi di tab Actions).
+name: ping-supabase
+
+on:
+  schedule:
+    - cron: '17 1,13 * * *' # 08:17 dan 20:17 WIB
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      # Memanggil fungsi database dengan email yang pasti bukan karyawan: ada query, tidak ada data tertulis.
+      # Kunci di bawah adalah kunci publishable (publik, sama dengan js/config.js).
+      - name: Ping database
+        run: >-
+          curl --fail-with-body -sS -m 30 --retry 3
+          -X POST "https://vableyqpgdotigsjtxbl.supabase.co/rest/v1/rpc/catat_login_gagal"
+          -H "apikey: sb_publishable_aIVSafIS1NEjftB9auNSmw_12GPVMkR"
+          -H "Content-Type: application/json"
+          -d '{"p_email":"ping@tidak-ada.invalid"}'
