@@ -3,6 +3,10 @@
 Terakhir diperbarui: 2026-12-14 (malam). Branch kerja: `feat/supabase`.
 Dokumen ini untuk melanjutkan pekerjaan tanpa mengingat percakapan sebelumnya. **Tidak berisi password atau kunci rahasia.**
 
+## Status 28 Des 2026: peralihan selesai
+Produksi (GitHub Pages, branch `main`) sudah memakai Supabase. Branch `feat/supabase` sudah digabung dan dihapus; kerja baru dimulai dari `main`. Bagian di bawah adalah catatan sejarah, sebagian sudah usang.
+Superuser punya sakelar **Lihat semua** (Admin MIS → Hak Akses; kolom `superuser.lihat_semua`). `mis@gos.co.id` terkunci menyala oleh constraint database. Sakelar hanya mengatur visibilitas, bukan hak admin.
+
 ## 1. Latar belakang
 Langganan Microsoft 365 kantor dihentikan **akhir Desember 2026**. AttendHQ bergantung padanya untuk tiga hal: login (Entra ID/MSAL), data (3 SharePoint List), dan email (Graph `Mail.Send`). Semuanya dipindah ke **Supabase** (Postgres + Auth).
 

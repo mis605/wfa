@@ -325,6 +325,7 @@
           <button class="admin-tab admin-tab--active" role="tab" id="tab-karyawan" aria-controls="admin-panel-karyawan" aria-selected="true" data-admin-tab="karyawan">Karyawan</button>
           <button class="admin-tab" role="tab" id="tab-perubahan" aria-controls="admin-panel-perubahan" tabindex="-1" aria-selected="false" data-admin-tab="perubahan">Riwayat Perubahan</button>
           <button class="admin-tab" role="tab" id="tab-login" aria-controls="admin-panel-login" tabindex="-1" aria-selected="false" data-admin-tab="login">Riwayat Login</button>
+          <button class="admin-tab" role="tab" id="tab-akses" aria-controls="admin-panel-akses" tabindex="-1" aria-selected="false" data-admin-tab="akses">Hak Akses</button>
         </div>
 
         <div id="admin-panel-karyawan" role="tabpanel" aria-labelledby="tab-karyawan">
@@ -359,6 +360,13 @@
           <div class="admin-tabel-wrap" tabindex="0" role="region" aria-label="Tabel, geser untuk melihat kolom lain"><table class="admin-tabel">
             <thead><tr><th scope="col">Waktu (WIB)</th><th scope="col">Oleh</th><th scope="col">Data</th><th scope="col">Perubahan</th></tr></thead>
             <tbody id="admin-tbody-perubahan"></tbody></table></div>
+        </div>
+
+        <div id="admin-panel-akses" role="tabpanel" aria-labelledby="tab-akses" class="hidden">
+          <p class="admin-ringkasan">"Lihat semua" mengatur apakah superuser melihat absen dan pengajuan seluruh karyawan, atau hanya diri sendiri dan timnya. Menu Admin MIS tetap ada. Berlaku setelah orangnya memuat ulang aplikasi.</p>
+          <div class="admin-tabel-wrap" tabindex="0" role="region" aria-label="Tabel hak akses"><table class="admin-tabel">
+            <thead><tr><th scope="col">Superuser</th><th scope="col">Lihat semua</th></tr></thead>
+            <tbody id="admin-tbody-akses"></tbody></table></div>
         </div>
 
         <div id="admin-panel-login" role="tabpanel" aria-labelledby="tab-login" class="hidden">

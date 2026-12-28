@@ -212,3 +212,31 @@ test('pengerasan: batas input, throttle log, blok ganti email, cabut sesi', asyn
   await db.exec('set role service_role'); await db.query(`select cabut_sesi('U@t.id')`); await db.exec('reset role');
   assert.equal((await q('select count(*)::int n from auth.sessions'))[0].n, 0);
 });
+
+test('sakelar lihat semua: superuser bisa mematikan, MIS terkunci, hak admin tetap', async () => {
+  await db.exec(`
+    insert into superuser (email) values ('mis@gos.co.id');
+    insert into absensi (nrk, tanggal, jam_masuk, status) values ('1','2026-05-05','08:00','Tepat Waktu'), ('4','2026-05-05','08:00','Tepat Waktu');
+    insert into permohonan (nrk, tipe, tanggal, status, email_atasan) values ('4','WFA',array['2026-05-05']::date[],'Approved','x@t.id');
+  `);
+  const lihat = () => Promise.all([
+    nrks("select nrk from absensi where tanggal = '2026-05-05'"),
+    nrks("select nrk from permohonan where tanggal = array['2026-05-05']::date[]"),
+    nrks("select nrk from permohonan_harian where nrk = '4'"),
+    q('select count(*)::int n from karyawan').then(r => r[0].n),
+  ]);
+  await as('b@t.id', () => gagal(db.query(`select atur_lihat_semua('su@t.id', false)`), /superuser/));
+  await as('b@t.id', () => gagal(db.query('select * from superuser_daftar()'), /superuser/));
+  const jumlah = (await q('select count(*)::int n from karyawan'))[0].n;
+  await as('su@t.id', async () => {
+    assert.deepEqual((await lihat()).slice(0, 2), ['1,4', '4']);
+    await db.query(`select atur_lihat_semua('SU@t.id', false)`);
+    assert.deepEqual(await lihat(), ['1', '', '', jumlah]); // tak lihat d; daftar karyawan (Admin) tetap utuh
+    assert.equal((await q('select is_superuser() s'))[0].s, true);
+    await gagal(db.query(`select atur_lihat_semua('mis@gos.co.id', false)`), /terkunci/);
+    await db.query(`select atur_lihat_semua('su@t.id', true)`);
+    assert.deepEqual((await lihat()).slice(0, 2), ['1,4', '4']);
+  });
+  await gagal(db.query(`update superuser set lihat_semua = false where email = 'mis@gos.co.id'`), /mis_selalu_lihat_semua/);
+  assert.equal((await q("select count(*)::int n from riwayat_perubahan where tabel = 'superuser' and aksi = 'ubah'"))[0].n, 2);
+});

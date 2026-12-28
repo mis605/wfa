@@ -132,10 +132,11 @@ function tampilNilai(kolom, v) {
 
 function ringkas(r) {
   const d = r.detail || {};
-  if (r.aksi === 'ubah') {
+  if (r.aksi === 'ubah' && r.tabel !== 'superuser') {
     return Object.entries(d).map(([k, v]) => `${NAMA_KOLOM[k] || k}: ${tampilNilai(k, v.dari)} → ${tampilNilai(k, v.ke)}`).join('; ');
   }
   if (r.aksi === 'akun') return `Akun login ${d.hasil || ''}`;
+  if (r.tabel === 'superuser' && r.aksi === 'ubah') return `Lihat semua ${d.lihat_semua?.ke ? 'dinyalakan' : 'dimatikan'}`;
   if (r.tabel === 'superuser') return r.aksi === 'tambah' ? 'Ditambahkan sebagai superuser' : 'Dicabut dari superuser';
   return (r.aksi === 'tambah' ? 'Karyawan baru: ' : 'Karyawan dihapus: ') + (d.nama || r.kunci);
 }
@@ -157,6 +158,29 @@ function renderLogin(rows) {
     <td>${esc(perangkat(r.perangkat))}</td></tr>`).join('') : '<tr><td colspan="4" class="admin-kosong">Belum ada riwayat.</td></tr>';
 }
 
+const TERKUNCI = 'mis@gos.co.id'; // hanya tampilan; penguncian sebenarnya ada di database
+
+function renderAkses(rows) {
+  $('admin-tbody-akses').innerHTML = rows.map(r => {
+    const kunci = r.email === TERKUNCI;
+    return `<tr><td><strong>${esc(r.nama || r.email)}</strong><div class="admin-sub">${esc(r.email)}</div></td>
+      <td><label class="admin-cek"><input type="checkbox" data-lihat="${esc(r.email)}" ${r.lihat_semua ? 'checked' : ''} ${kunci ? 'disabled' : ''}>
+        ${r.lihat_semua ? 'Menyala' : 'Mati'}${kunci ? ' (terkunci)' : ''}</label></td></tr>`;
+  }).join('');
+}
+
+async function ubahLihatSemua(input) {
+  input.disabled = true;
+  try {
+    await dataService.aturLihatSemua(input.dataset.lihat, input.checked);
+    showToast(`Lihat semua ${input.checked ? 'dinyalakan' : 'dimatikan'}.`, 'success');
+  } catch (err) {
+    showToast('Gagal mengubah: ' + err.message, 'error');
+  }
+  try { renderAkses(await dataService.superuserDaftar()); } // selalu tampilkan keadaan di database
+  catch (err) { showToast('Gagal memuat: ' + err.message, 'error'); }
+}
+
 // ---------- Muat data ----------
 
 async function muatKaryawan() {
@@ -174,12 +198,13 @@ async function pindahTab(tab) {
     b.setAttribute('aria-selected', String(aktif));
     b.tabIndex = aktif ? 0 : -1;
   });
-  ['karyawan', 'perubahan', 'login'].forEach(t => $(`admin-panel-${t}`).classList.toggle('hidden', t !== tab));
+  ['karyawan', 'perubahan', 'login', 'akses'].forEach(t => $(`admin-panel-${t}`).classList.toggle('hidden', t !== tab));
   try {
     if (tab === 'karyawan') await muatKaryawan();
     else if (!S.karyawan.length) await muatKaryawan(); // untuk menerjemahkan NRK/email ke nama
     if (tab === 'perubahan') renderPerubahan(await dataService.getRiwayatPerubahan());
     if (tab === 'login') renderLogin(await dataService.getRiwayatLogin());
+    if (tab === 'akses') renderAkses(await dataService.superuserDaftar());
   } catch (err) {
     showToast('Gagal memuat: ' + err.message, 'error');
   }
@@ -397,6 +422,7 @@ export function initAdmin() {
     });
   });
   $('admin-cari')?.addEventListener('input', (e) => { S.cari = e.target.value; renderKaryawan(); });
+  $('admin-tbody-akses')?.addEventListener('change', (e) => { if (e.target.dataset.lihat) ubahLihatSemua(e.target); });
   $('admin-status')?.addEventListener('change', (e) => { S.status = e.target.value; renderKaryawan(); });
   document.querySelectorAll('[data-urut]').forEach(b => b.addEventListener('click', () => {
     S.arah = S.urut === b.dataset.urut ? -S.arah : 1;

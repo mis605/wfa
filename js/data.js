@@ -192,6 +192,16 @@ DataService.prototype.isSuperuser = async function () {
   return ok(await c.rpc('is_superuser')) === true;
 };
 
+DataService.prototype.superuserDaftar = async function () {
+  const c = await db();
+  return ok(await c.rpc('superuser_daftar'));
+};
+
+DataService.prototype.aturLihatSemua = async function (email, nyala) {
+  const c = await db();
+  ok(await c.rpc('atur_lihat_semua', { p_email: email, p_nyala: nyala }));
+};
+
 // Map email -> login terakhir (string WIB atau null) untuk akun yang sudah ada
 DataService.prototype.adminDaftarAkun = async function () {
   const c = await db();
