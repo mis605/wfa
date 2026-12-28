@@ -8,7 +8,7 @@ import dataService from './data.js';
 import { showToast, setLoading, escapeHtml as esc, openModal, closeModal } from './utils.js';
 
 const DOMAIN = '@gos.co.id';
-const S = { karyawan: [], akun: new Map(), tab: 'karyawan', cari: '', hanyaMasalah: false, edit: null, akunTarget: null };
+const S = { karyawan: [], akun: new Map(), tab: 'karyawan', cari: '', hanyaMasalah: false, edit: null, akunTarget: null, saya: '', tampil: [], massal: null, csv: '' };
 const $ = (id) => document.getElementById(id);
 
 const NAMA_KOLOM = {
@@ -66,6 +66,7 @@ function renderKaryawan() {
     (!q || [k.nama, k.nip, k.email, k.departemen, k.jabatan].some(v => String(v || '').toLowerCase().includes(q)))
   );
 
+  S.tampil = tampil.map(b => b.k);
   $('admin-tbody-karyawan').innerHTML = tampil.length ? tampil.map(({ k, masalah }) => {
     const atasan = byEmail.get(k.emailAtasan);
     const login = S.akun.get(k.email);
@@ -149,7 +150,8 @@ async function pindahTab(tab) {
   }
 }
 
-export async function bukaAdmin() {
+export async function bukaAdmin(emailSaya) {
+  S.saya = String(emailSaya || '').toLowerCase();
   await pindahTab(S.tab);
 }
 
@@ -215,6 +217,8 @@ async function simpanForm(e) {
 function bukaAkun(email) {
   S.akunTarget = S.karyawan.find(k => k.email === email);
   if (!S.akunTarget) return;
+  S.massal = null;
+  $('akun-massal').classList.add('hidden');
   const ada = S.akun.has(email);
   $('akun-judul').textContent = ada ? 'Reset Password' : 'Buat Akun Login';
   $('akun-teks').textContent = ada
@@ -245,6 +249,69 @@ async function jalankanAkun() {
   }
 }
 
+// ---------- Buat akun / reset password massal ----------
+
+// Sasaran = karyawan aktif yang sedang tampil di tabel (ikut pencarian/saringan), kecuali diri sendiri
+// (reset diri sendiri mencabut sesi yang sedang dipakai untuk memproses).
+function bukaMassal() {
+  const target = S.tampil.filter(k => k.statusAktif === 'Aktif' && k.email.toLowerCase() !== S.saya);
+  if (!target.length) { showToast('Tidak ada karyawan aktif pada daftar yang tampil.', 'warning'); return; }
+  S.massal = target;
+  const baru = target.filter(k => !S.akun.has(k.email)).length;
+  $('akun-judul').textContent = 'Reset Password Massal';
+  $('akun-teks').textContent =
+    `${target.length} karyawan aktif yang tampil di tabel: ${target.length - baru} direset, ${baru} dibuatkan akun. ` +
+    'Password lama mereka langsung tidak berlaku. Akun Anda sendiri dilewati.';
+  $('akun-konfirmasi').classList.remove('hidden');
+  $('akun-hasil').classList.add('hidden');
+  $('akun-massal').classList.add('hidden');
+  $('akun-error').classList.add('hidden');
+  openModal('modal-admin-akun');
+}
+
+// Awalan = + - @ diberi ' agar tidak dieksekusi Excel sebagai rumus. "sep=," agar Excel berlokal Indonesia memisah kolom.
+const csvSel = (v) => { const s = String(v).replace(/"/g, '""'); return `"${/^[=+\-@]/.test(s) ? "'" + s : s}"`; };
+
+function unduhCsv() {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([S.csv], { type: 'text/csv' }));
+  a.download = 'password-karyawan.csv';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+const cegahTutup = (e) => { e.preventDefault(); e.returnValue = ''; };
+
+async function jalankanMassal() {
+  const target = S.massal, btn = $('btn-akun-lanjut');
+  const baris = [['nrk', 'nama', 'email', 'password', 'hasil']];
+  let gagal = 0;
+  setLoading(btn, true);
+  $('btn-akun-batal').disabled = true;
+  window.addEventListener('beforeunload', cegahTutup); // password hilang bila halaman ditutup di tengah proses
+  for (const [i, k] of target.entries()) {
+    $('akun-teks').textContent = `Memproses ${i + 1} dari ${target.length}: ${k.nama}. Jangan tutup halaman ini.`;
+    try {
+      const r = await dataService.aturAkun(k.email);
+      baris.push([k.nip, k.nama, k.email, r.password, r.hasil]);
+    } catch (ex) {
+      gagal++;
+      baris.push([k.nip, k.nama, k.email, '', 'GAGAL: ' + ex.message]);
+    }
+  }
+  window.removeEventListener('beforeunload', cegahTutup);
+  setLoading(btn, false, 'Lanjutkan');
+  $('btn-akun-batal').disabled = false;
+  S.massal = null;
+  S.csv = 'sep=,\r\n' + baris.map(b => b.map(csvSel).join(',')).join('\r\n');
+  $('akun-massal-ringkasan').textContent =
+    `${target.length - gagal} akun berhasil` + (gagal ? `, ${gagal} gagal (lihat kolom hasil di file).` : '.');
+  $('akun-konfirmasi').classList.add('hidden');
+  $('akun-massal').classList.remove('hidden');
+  unduhCsv();
+  muatKaryawan().catch(err => showToast('Gagal memuat: ' + err.message, 'error'));
+}
+
 // ---------- Pasang event (sekali) ----------
 
 export function initAdmin() {
@@ -269,7 +336,10 @@ export function initAdmin() {
   $('form-admin-karyawan')?.addEventListener('submit', simpanForm);
   $('btn-af-batal')?.addEventListener('click', () => closeModal('modal-admin-karyawan'));
   $('btn-akun-batal')?.addEventListener('click', () => closeModal('modal-admin-akun'));
-  $('btn-akun-lanjut')?.addEventListener('click', jalankanAkun);
+  $('btn-akun-lanjut')?.addEventListener('click', () => (S.massal ? jalankanMassal() : jalankanAkun()));
+  $('btn-admin-massal')?.addEventListener('click', bukaMassal);
+  $('btn-massal-unduh')?.addEventListener('click', unduhCsv);
+  $('btn-massal-selesai')?.addEventListener('click', () => { S.csv = ''; closeModal('modal-admin-akun'); });
   $('btn-akun-selesai')?.addEventListener('click', () => { $('akun-hasil-password').value = ''; closeModal('modal-admin-akun'); });
   $('btn-akun-salin')?.addEventListener('click', async () => {
     try { await navigator.clipboard.writeText($('akun-hasil-password').value); showToast('Password disalin.', 'success'); }

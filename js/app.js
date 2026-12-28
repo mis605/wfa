@@ -1291,7 +1291,7 @@ function bindEvents() {
   document.getElementById('btn-menu-admin')?.addEventListener('click', () => {
     document.getElementById('user-dropdown')?.classList.add('hidden');
     showView('admin');
-    bukaAdmin();
+    bukaAdmin(state.user.mail);
   });
   initAdmin();
   document.getElementById('btn-batal-password')?.addEventListener('click', tutupPw);

@@ -333,6 +333,7 @@
             <input type="search" class="form-input" id="admin-cari" placeholder="Cari nama, NRK, email..." aria-label="Cari karyawan">
             <label class="admin-cek"><input type="checkbox" id="admin-masalah"> Hanya yang perlu dicek</label>
             <button class="btn-primary" id="btn-admin-tambah" style="width:auto;padding:10px 16px;">+ Tambah</button>
+            <button class="btn-secondary" id="btn-admin-massal" style="width:auto;padding:10px 16px;">Reset password massal</button>
           </div>
           <div class="admin-tabel-wrap" tabindex="0" role="region" aria-label="Tabel, geser untuk melihat kolom lain">
             <table class="admin-tabel">
@@ -697,6 +698,16 @@
         <p>Password ini <strong>hanya tampil sekali</strong>. Salin dan sampaikan lewat saluran aman. Karyawan wajib menggantinya saat login pertama.</p>
       </div>
       <button class="btn-primary" id="btn-akun-selesai" style="width:100%;">Selesai</button>
+    </div>
+    <div id="akun-massal" class="hidden" role="status">
+      <p id="akun-massal-ringkasan"></p>
+      <div class="info-box info-box--warning" style="margin:14px 0;">
+        <p>File berisi password <strong>hanya bisa diunduh sekarang</strong>. Bagikan ke masing-masing orang secara pribadi, lalu hapus filenya.</p>
+      </div>
+      <div style="display:flex;gap:10px;">
+        <button class="btn-secondary" id="btn-massal-unduh" type="button" style="flex:1;">Unduh lagi</button>
+        <button class="btn-primary" id="btn-massal-selesai" type="button" style="flex:1;">Selesai</button>
+      </div>
     </div>
   </div>
 </div>
