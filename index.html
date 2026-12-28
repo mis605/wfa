@@ -335,9 +335,15 @@
             <button class="btn-primary" id="btn-admin-tambah" style="width:auto;padding:10px 16px;">+ Tambah</button>
             <button class="btn-secondary" id="btn-admin-massal" style="width:auto;padding:10px 16px;">Reset password massal</button>
           </div>
+          <div class="admin-toolbar hidden" id="admin-pilihan">
+            <strong id="admin-pilihan-jumlah" role="status"></strong>
+            <button class="btn-sm" id="btn-pilih-nonaktif" type="button">Nonaktifkan</button>
+            <button class="btn-sm" id="btn-pilih-aktif" type="button">Aktifkan</button>
+            <button class="btn-sm" id="btn-pilih-batal" type="button">Batalkan pilihan</button>
+          </div>
           <div class="admin-tabel-wrap" tabindex="0" role="region" aria-label="Tabel, geser untuk melihat kolom lain">
             <table class="admin-tabel">
-              <thead><tr><th scope="col">NRK</th><th scope="col">Nama</th><th scope="col">Dept / Jabatan</th><th scope="col">Atasan</th><th scope="col">Status</th><th scope="col">Akun login</th><th scope="col">Aksi</th></tr></thead>
+              <thead><tr><th scope="col"><input type="checkbox" id="admin-pilih-semua" aria-label="Pilih semua yang tampil"></th><th scope="col">NRK</th><th scope="col">Nama</th><th scope="col">Dept / Jabatan</th><th scope="col">Atasan</th><th scope="col">Status</th><th scope="col">Akun login</th><th scope="col">Aksi</th></tr></thead>
               <tbody id="admin-tbody-karyawan"></tbody>
             </table>
           </div>
@@ -680,7 +686,7 @@
     <div class="modal__handle"></div>
     <div class="modal__header"><h2 class="modal__title" id="akun-judul">Akun Login</h2></div>
     <div id="akun-konfirmasi">
-      <p id="akun-teks" style="margin-bottom:16px;"></p>
+      <p id="akun-teks" style="margin-bottom:16px;white-space:pre-line;max-height:45vh;overflow-y:auto;"></p>
       <div id="akun-error" class="error-msg hidden" role="alert" style="margin-bottom:12px;"></div>
       <div style="display:flex;gap:10px;">
         <button class="btn-secondary" id="btn-akun-batal" style="flex:1;">Batal</button>

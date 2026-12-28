@@ -8,7 +8,7 @@ import dataService from './data.js';
 import { showToast, setLoading, escapeHtml as esc, openModal, closeModal } from './utils.js';
 
 const DOMAIN = '@gos.co.id';
-const S = { karyawan: [], akun: new Map(), tab: 'karyawan', cari: '', hanyaMasalah: false, edit: null, akunTarget: null, saya: '', tampil: [], massal: null, csv: '' };
+const S = { karyawan: [], akun: new Map(), tab: 'karyawan', cari: '', hanyaMasalah: false, edit: null, akunTarget: null, saya: '', tampil: [], massal: null, csv: '', pilih: new Set() };
 const $ = (id) => document.getElementById(id);
 
 const NAMA_KOLOM = {
@@ -72,6 +72,7 @@ function renderKaryawan() {
     const login = S.akun.get(k.email);
     const aktif = k.statusAktif === 'Aktif';
     return `<tr>
+      <td><input type="checkbox" data-pilih="${esc(k.email)}" aria-label="Pilih ${esc(k.nama)}" ${S.pilih.has(k.email) ? 'checked' : ''}></td>
       <td>${esc(k.nip)}</td>
       <td><strong>${esc(k.nama)}</strong><div class="admin-sub">${esc(k.email)}</div></td>
       <td>${esc(k.departemen)}<div class="admin-sub">${esc(k.jabatan)}</div></td>
@@ -85,8 +86,24 @@ function renderKaryawan() {
         <button class="btn-sm" data-edit="${esc(k.nip)}" aria-label="Ubah ${esc(k.nama)}">Ubah</button>
         <button class="btn-sm" data-akun="${esc(k.email)}" aria-label="${S.akun.has(k.email) ? 'Reset password' : 'Buat akun'} ${esc(k.nama)}" ${aktif ? '' : 'disabled title="Karyawan nonaktif"'}>${S.akun.has(k.email) ? 'Reset password' : 'Buat akun'}</button>
       </td></tr>`;
-  }).join('') : '<tr><td colspan="7" class="admin-kosong">Tidak ada data yang cocok.</td></tr>';
+  }).join('') : '<tr><td colspan="8" class="admin-kosong">Tidak ada data yang cocok.</td></tr>';
+  perbaruiPilihan();
 }
+
+// Pilihan bertahan saat pencarian diganti, supaya bisa dikumpulkan dari beberapa pencarian;
+// dialog konfirmasi menyebut semua nama, termasuk yang sedang tidak tampil.
+function perbaruiPilihan() {
+  const n = S.pilih.size, tercentang = S.tampil.filter(k => S.pilih.has(k.email)).length;
+  $('admin-pilihan').classList.toggle('hidden', !n);
+  $('admin-pilihan-jumlah').textContent = `${n} dipilih`;
+  $('btn-admin-massal').textContent = n ? `Reset password (${n} dipilih)` : 'Reset password massal';
+  const semua = $('admin-pilih-semua');
+  semua.checked = tercentang > 0 && tercentang === S.tampil.length;
+  semua.indeterminate = tercentang > 0 && tercentang < S.tampil.length;
+}
+
+const dipilih = () => S.karyawan.filter(k => S.pilih.has(k.email));
+const daftarNama = (list) => list.map(k => '• ' + k.nama).join('\n');
 
 function tampilNilai(kolom, v) {
   if (v === null || v === undefined || v === '') return '(kosong)';
@@ -254,14 +271,19 @@ async function jalankanAkun() {
 // Sasaran = karyawan aktif yang sedang tampil di tabel (ikut pencarian/saringan), kecuali diri sendiri
 // (reset diri sendiri mencabut sesi yang sedang dipakai untuk memproses).
 function bukaMassal() {
-  const target = S.tampil.filter(k => k.statusAktif === 'Aktif' && k.email.toLowerCase() !== S.saya);
-  if (!target.length) { showToast('Tidak ada karyawan aktif pada daftar yang tampil.', 'warning'); return; }
-  S.massal = target;
+  const sumber = S.pilih.size ? dipilih() : S.tampil;
+  const target = sumber.filter(k => k.statusAktif === 'Aktif' && k.email.toLowerCase() !== S.saya);
+  if (!target.length) { showToast('Tidak ada karyawan aktif untuk direset.', 'warning'); return; }
+  S.massal = { aksi: 'reset', target };
   const baru = target.filter(k => !S.akun.has(k.email)).length;
-  $('akun-judul').textContent = 'Reset Password Massal';
-  $('akun-teks').textContent =
-    `${target.length} karyawan aktif yang tampil di tabel: ${target.length - baru} direset, ${baru} dibuatkan akun. ` +
-    'Password lama mereka langsung tidak berlaku. Akun Anda sendiri dilewati.';
+  bukaKonfirmasi('Reset Password Massal',
+    `${target.length} karyawan aktif ${S.pilih.size ? 'yang dipilih' : 'yang tampil di tabel'}: ${target.length - baru} direset, ${baru} dibuatkan akun. ` +
+    `Password lama mereka langsung tidak berlaku. Akun Anda sendiri dilewati.\n\n${daftarNama(target)}`);
+}
+
+function bukaKonfirmasi(judul, teks) {
+  $('akun-judul').textContent = judul;
+  $('akun-teks').textContent = teks;
   $('akun-konfirmasi').classList.remove('hidden');
   $('akun-hasil').classList.add('hidden');
   $('akun-massal').classList.add('hidden');
@@ -282,8 +304,39 @@ function unduhCsv() {
 
 const cegahTutup = (e) => { e.preventDefault(); e.returnValue = ''; };
 
+// Aktifkan / nonaktifkan yang dipilih. Diri sendiri dilewati agar superuser tidak terkunci dari aplikasi.
+function bukaStatus(status) {
+  const target = dipilih().filter(k => k.statusAktif !== status && k.email.toLowerCase() !== S.saya);
+  if (!target.length) { showToast(`Tidak ada pilihan yang perlu diubah menjadi ${status}.`, 'warning'); return; }
+  S.massal = { aksi: 'status', status, target };
+  let teks = `${target.length} karyawan akan diubah menjadi ${status}.`;
+  if (status === 'Nonaktif') {
+    const keluar = new Set(target.map(k => k.email));
+    const bawahan = S.karyawan.filter(k => k.statusAktif === 'Aktif' && !keluar.has(k.email) && keluar.has(k.emailAtasan));
+    if (bawahan.length) teks += `\n\n⚠ ${bawahan.length} karyawan aktif beratasan orang yang akan dinonaktifkan. Ganti atasan mereka setelah ini.`;
+  }
+  bukaKonfirmasi(status === 'Aktif' ? 'Aktifkan Karyawan' : 'Nonaktifkan Karyawan', `${teks}\n\n${daftarNama(target)}`);
+}
+
+async function jalankanStatus() {
+  const { status, target } = S.massal, btn = $('btn-akun-lanjut'), gagal = [];
+  setLoading(btn, true);
+  $('btn-akun-batal').disabled = true;
+  for (const k of target) {
+    try { await dataService.updateKaryawan(k.id, { statusAktif: status }); S.pilih.delete(k.email); }
+    catch (ex) { gagal.push(`${k.nama}: ${ex.message}`); }
+  }
+  setLoading(btn, false, 'Lanjutkan');
+  $('btn-akun-batal').disabled = false;
+  S.massal = null;
+  if (!gagal.length) S.pilih.clear();
+  closeModal('modal-admin-akun');
+  showToast(gagal.length ? `${gagal.length} gagal diubah. ${gagal[0]}` : `${target.length} karyawan menjadi ${status}.`, gagal.length ? 'error' : 'success');
+  await muatKaryawan().catch(err => showToast('Gagal memuat: ' + err.message, 'error'));
+}
+
 async function jalankanMassal() {
-  const target = S.massal, btn = $('btn-akun-lanjut');
+  const { target } = S.massal, btn = $('btn-akun-lanjut');
   const baris = [['nrk', 'nama', 'email', 'password', 'hasil']];
   let gagal = 0;
   setLoading(btn, true);
@@ -303,6 +356,7 @@ async function jalankanMassal() {
   setLoading(btn, false, 'Lanjutkan');
   $('btn-akun-batal').disabled = false;
   S.massal = null;
+  S.pilih.clear();
   S.csv = 'sep=,\r\n' + baris.map(b => b.map(csvSel).join(',')).join('\r\n');
   $('akun-massal-ringkasan').textContent =
     `${target.length - gagal} akun berhasil` + (gagal ? `, ${gagal} gagal (lihat kolom hasil di file).` : '.');
@@ -336,7 +390,20 @@ export function initAdmin() {
   $('form-admin-karyawan')?.addEventListener('submit', simpanForm);
   $('btn-af-batal')?.addEventListener('click', () => closeModal('modal-admin-karyawan'));
   $('btn-akun-batal')?.addEventListener('click', () => closeModal('modal-admin-akun'));
-  $('btn-akun-lanjut')?.addEventListener('click', () => (S.massal ? jalankanMassal() : jalankanAkun()));
+  $('btn-akun-lanjut')?.addEventListener('click', () => (!S.massal ? jalankanAkun() : S.massal.aksi === 'reset' ? jalankanMassal() : jalankanStatus()));
+  $('admin-tbody-karyawan')?.addEventListener('change', (e) => {
+    const email = e.target.dataset.pilih;
+    if (!email) return;
+    if (e.target.checked) S.pilih.add(email); else S.pilih.delete(email);
+    perbaruiPilihan();
+  });
+  $('admin-pilih-semua')?.addEventListener('change', (e) => {
+    S.tampil.forEach(k => (e.target.checked ? S.pilih.add(k.email) : S.pilih.delete(k.email)));
+    renderKaryawan();
+  });
+  $('btn-pilih-nonaktif')?.addEventListener('click', () => bukaStatus('Nonaktif'));
+  $('btn-pilih-aktif')?.addEventListener('click', () => bukaStatus('Aktif'));
+  $('btn-pilih-batal')?.addEventListener('click', () => { S.pilih.clear(); renderKaryawan(); });
   $('btn-admin-massal')?.addEventListener('click', bukaMassal);
   $('btn-massal-unduh')?.addEventListener('click', unduhCsv);
   $('btn-massal-selesai')?.addEventListener('click', () => { S.csv = ''; closeModal('modal-admin-akun'); });
