@@ -19,6 +19,10 @@ function ok({ data, error }) {
 const pad = (n) => String(n).padStart(2, '0');
 const lc = (s) => String(s || '').toLowerCase().trim();
 
+// Minta server mengirim email yang mengantre. Sengaja tidak ditunggu: pengajuan sudah tersimpan,
+// dan email yang gagal tetap di antrean lalu ikut terkirim pada pemanggilan berikutnya.
+const kirimEmail = (c) => { c.functions.invoke('kirim-email').catch(() => {}); };
+
 class DataService {
 
   _getMonthRange(bulan, tahun) {
@@ -170,6 +174,7 @@ class DataService {
     const tanggal = String(d.tanggalWfa).split(',').map(x => x.trim()).filter(Boolean);
     const c = await db();
     const r = ok(await c.rpc('ajukan_permohonan', { p_tipe: d.tipe || 'WFA', p_tanggal: tanggal, p_catatan: d.catatanUser || '' }));
+    kirimEmail(c);
     return r.id;
   }
 
@@ -181,6 +186,7 @@ class DataService {
   async updateStatusPermohonanWfa(id, status, catatanAtasan = '') {
     const c = await db();
     ok(await c.rpc('proses_permohonan', { p_id: id, p_status: status, p_catatan: catatanAtasan }));
+    kirimEmail(c);
   }
 }
 
