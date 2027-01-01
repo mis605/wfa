@@ -1,5 +1,8 @@
 # AttendHQ — Sistem Presensi Head Office
 
+> **Sejak 1 Jan 2027 backend berjalan di Cloudflare Workers + D1** (https://wfa.helpdesk-it-82e.workers.dev).
+> Push ke `main` otomatis di-deploy. Lihat [docs/MIGRASI-D1.md](docs/MIGRASI-D1.md). Bagian di bawah yang menyebut Supabase adalah versi lama (branch `wfa-sharepoint`).
+
 Aplikasi presensi digital untuk karyawan **Head Office PT. GOS INDORAYA**, dibangun sebagai **Progressive Web App (PWA)** di atas **Supabase** (Postgres + Auth). Mendukung tiga tipe kehadiran: WFO, WFA, dan Visit.
 
 > Riwayat pemindahan dari Microsoft 365/SharePoint, keputusan desain, dan checklist peralihan: [`docs/MIGRASI-SUPABASE.md`](docs/MIGRASI-SUPABASE.md).
