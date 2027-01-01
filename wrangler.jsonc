@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "wfa",
+  "main": "worker/index.js",
+  "keep_vars": true, // variabel yang dibuat di dashboard tidak dihapus saat deploy
+  "compatibility_date": "2026-08-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "build": { "command": "rm -rf .dist && mkdir .dist && cp -r index.html css js icons manifest.json sw.js panduan-attendhq.html _headers .dist/" },
+  "assets": { "directory": ".dist", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "d1_databases": [{ "binding": "DB", "database_name": "wfa-db", "database_id": "cdc25cfa-0e1f-4795-9e68-26476c9f423b" }],
+  "vars": { "APP_URL": "https://wfa.helpdesk-it-82e.workers.dev/" },
+  "triggers": { "crons": ["*/10 * * * *"] },
+  "observability": { "enabled": true }
+}

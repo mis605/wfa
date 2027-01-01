@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#0d0f12">
-  <meta name="description" content="Sistem Absensi Karyawan berbasis Supabase">
+  <meta name="description" content="Sistem Absensi Karyawan PT. GOS INDORAYA">
   
   <!-- PWA Meta -->
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -20,8 +20,6 @@
   <!-- Stylesheet -->
   <link rel="stylesheet" href="css/style.css?v=3.0">
   
-  <!-- Supabase JS (lokal, bypass AdBlocker) -->
-  <script src="js/supabase.min.js"></script>
 
   <title>AttendHQ</title>
 </head>
@@ -70,10 +68,12 @@
     </form>
 
     <p class="login-note">
-      Gunakan email kantor Anda. Hilangkan centang "Ingat saya" jika memakai komputer bersama. Lupa password? Hubungi MIS.
+      Gunakan email kantor Anda. Hilangkan centang "Ingat saya" jika memakai komputer bersama.
+      <br><button type="button" class="btn-sm" id="btn-lupa-password" style="margin-top:10px;">Lupa password?</button>
     </p>
 
     <div id="login-error" class="error-msg hidden" role="alert"></div>
+    <div id="login-info" class="login-note hidden" role="status"></div>
   </div>
 
   <!-- ========== APP SHELL (setelah login) ========== -->
@@ -345,6 +345,8 @@
             <strong id="admin-pilihan-jumlah" role="status"></strong>
             <button class="btn-sm" id="btn-pilih-nonaktif" type="button">Nonaktifkan</button>
             <button class="btn-sm" id="btn-pilih-aktif" type="button">Aktifkan</button>
+            <select class="btn-sm" id="admin-atasan-massal" aria-label="Atur atasan karyawan terpilih"></select>
+            <button class="btn-sm" id="btn-pilih-tautan" type="button">Kirim tautan password</button>
             <button class="btn-sm" id="btn-pilih-batal" type="button">Batalkan pilihan</button>
           </div>
           <div class="admin-tabel-wrap" tabindex="0" role="region" aria-label="Tabel, geser untuk melihat kolom lain">
@@ -734,18 +736,7 @@
 <!-- ========== SCRIPTS ========== -->
 <script type="module" src="js/app.js?v=3.0"></script>
 
-<script>
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js')
-        .then(reg => {
-          reg.update();
-          console.log('SW registered:', reg.scope);
-        })
-        .catch(err => console.warn('SW registration failed:', err));
-    });
-  }
-</script>
+<script src="js/sw-daftar.js"></script>
 
 </body>
 </html>

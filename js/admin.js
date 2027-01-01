@@ -1,11 +1,11 @@
 // ============================================================
 // ADMIN.JS - Halaman Admin MIS (hanya superuser): cek karyawan & atasan, tambah/ubah/nonaktifkan,
 // buat akun login & reset password, riwayat perubahan, riwayat login.
-// Hak akses sebenarnya dijaga RLS + Edge Function di server; file ini hanya tampilan.
+// Hak akses sebenarnya dijaga server (worker/api.js); file ini hanya tampilan.
 // ============================================================
 
 import dataService from './data.js';
-import { showToast, setLoading, escapeHtml as esc, openModal, closeModal } from './utils.js';
+import { nrkTampil, showToast, setLoading, escapeHtml as esc, openModal, closeModal } from './utils.js';
 
 const DOMAIN = '@gos.co.id';
 const S = { karyawan: [], akun: new Map(), tab: 'karyawan', cari: '', hanyaMasalah: false, edit: null, akunTarget: null, saya: '', tampil: [], massal: null, csv: '', pilih: new Set(), status: '', urut: '', arah: 1 };
@@ -20,6 +20,7 @@ const NAMA_KOLOM = {
 
 function cariMasalah(k, byEmail) {
   const m = [];
+  if (k.statusAktif !== 'Aktif') return m; // yang nonaktif tidak bisa mengajukan apa pun
   const atasan = byEmail.get(k.emailAtasan);
   if (!k.emailAtasan) m.push('Tanpa atasan (pengajuan WFA tidak bisa dikirim)');
   else if (k.emailAtasan === k.email) m.push('Atasan adalah dirinya sendiri');
@@ -51,7 +52,7 @@ function perangkat(ua) {
 
 // Nilai pembanding tiap kolom. Akun: belum punya < belum pernah login < login terlama -> terbaru.
 const NILAI_URUT = {
-  nip: (k) => k.nip,
+  nip: (k) => nrkTampil(k.nip),
   nama: (k) => k.nama,
   dept: (k) => `${k.departemen || ''} ${k.jabatan || ''}`,
   atasan: (k, byEmail) => byEmail.get(k.emailAtasan)?.nama || k.emailAtasan || '',
@@ -74,7 +75,7 @@ function renderKaryawan() {
   const tampil = baris.filter(({ k, masalah }) =>
     (!S.hanyaMasalah || masalah.length) &&
     (!S.status || k.statusAktif === S.status) &&
-    (!q || [k.nama, k.nip, k.email, k.departemen, k.jabatan].some(v => String(v || '').toLowerCase().includes(q)))
+    (!q || [k.nama, nrkTampil(k.nip), k.email, k.departemen, k.jabatan].some(v => String(v || '').toLowerCase().includes(q)))
   );
 
   if (S.urut) {
@@ -91,7 +92,7 @@ function renderKaryawan() {
     const aktif = k.statusAktif === 'Aktif';
     return `<tr>
       <td><input type="checkbox" data-pilih="${esc(k.email)}" aria-label="Pilih ${esc(k.nama)}" ${S.pilih.has(k.email) ? 'checked' : ''}></td>
-      <td>${esc(k.nip)}</td>
+      <td>${esc(nrkTampil(k.nip))}</td>
       <td><strong>${esc(k.nama)}</strong><div class="admin-sub">${esc(k.email)}</div></td>
       <td>${esc(k.departemen)}<div class="admin-sub">${esc(k.jabatan)}</div></td>
       <td>${atasan ? `${esc(atasan.nama)}<div class="admin-sub">${esc(k.emailAtasan)}</div>` : (k.emailAtasan ? `<span class="admin-sub">${esc(k.emailAtasan)}</span>` : '<span class="admin-sub">-</span>')}
@@ -114,6 +115,12 @@ function perbaruiPilihan() {
   const n = S.pilih.size, tercentang = S.tampil.filter(k => S.pilih.has(k.email)).length;
   $('admin-pilihan').classList.toggle('hidden', !n);
   $('admin-pilihan-jumlah').textContent = `${n} dipilih`;
+  if (n) { // daftar atasan = karyawan aktif
+    const pilihan = $('admin-atasan-massal').value;
+    $('admin-atasan-massal').innerHTML = '<option value="">— atur atasan —</option><option value="-">(kosongkan atasan)</option>' +
+      S.karyawan.filter(k => k.statusAktif === 'Aktif').map(k => `<option value="${esc(k.email)}">${esc(k.nama)}</option>`).join('');
+    $('admin-atasan-massal').value = pilihan;
+  }
   $('btn-admin-massal').textContent = n ? `Reset password (${n} dipilih)` : 'Reset password massal';
   const semua = $('admin-pilih-semua');
   semua.checked = tercentang > 0 && tercentang === S.tampil.length;
@@ -146,7 +153,7 @@ function renderPerubahan(rows) {
   $('admin-tbody-perubahan').innerHTML = rows.length ? rows.map(r => {
     const nama = byNrk.get(r.kunci)?.nama;
     return `<tr><td class="admin-nowrap">${esc(fmtWaktu(r.waktu))}</td><td>${esc(r.oleh)}</td>
-      <td>${esc(nama ? `${nama} (${r.kunci})` : r.kunci)}</td><td>${esc(ringkas(r))}</td></tr>`;
+      <td>${esc(nama ? (nrkTampil(r.kunci) ? `${nama} (${r.kunci})` : nama) : r.kunci)}</td><td>${esc(ringkas(r))}</td></tr>`;
   }).join('') : '<tr><td colspan="4" class="admin-kosong">Belum ada riwayat.</td></tr>';
 }
 
@@ -221,8 +228,8 @@ function bukaForm(nip) {
   S.edit = nip ? S.karyawan.find(k => k.nip === nip) : null;
   const k = S.edit;
   $('admin-form-judul').textContent = k ? 'Ubah Karyawan' : 'Tambah Karyawan';
-  $('af-nip').value = k?.nip || '';
-  $('af-nip').readOnly = !!k;
+  $('af-nip').value = nrkTampil(k?.nip);
+  $('af-nip').required = !k || !!nrkTampil(k.nip);
   $('af-nama').value = k?.nama || '';
   $('af-email').value = k?.email || '';
   $('af-email').readOnly = !!k;            // email terkait akun login; tidak diubah dari sini
@@ -249,14 +256,14 @@ async function simpanForm(e) {
     departemen: $('af-departemen').value.trim(), jabatan: $('af-jabatan').value.trim(),
     emailAtasan: $('af-atasan').value, statusAktif: $('af-status').value,
   };
-  const salah = !d.nip || !d.nama || !d.email ? 'NRK, Nama, dan Email wajib diisi.'
+  const salah = (!S.edit && !d.nip) || !d.nama || !d.email ? 'NRK, Nama, dan Email wajib diisi.'
     : !d.email.endsWith(DOMAIN) ? `Email harus email perusahaan (${DOMAIN}).` : '';
   if (salah) { err.textContent = salah; err.classList.remove('hidden'); return; }
   setLoading(btn, true);
   try {
     if (S.edit) {
       await dataService.updateKaryawan(S.edit.id, {
-        nama: d.nama, departemen: d.departemen, jabatan: d.jabatan, emailAtasan: d.emailAtasan, statusAktif: d.statusAktif,
+        nip: d.nip || undefined, nama: d.nama, departemen: d.departemen, jabatan: d.jabatan, emailAtasan: d.emailAtasan, statusAktif: d.statusAktif,
       });
     } else {
       const id = await dataService.tambahKaryawan(d);
@@ -351,7 +358,7 @@ const cegahTutup = (e) => { e.preventDefault(); e.returnValue = ''; };
 function bukaStatus(status) {
   const target = dipilih().filter(k => k.statusAktif !== status && k.email.toLowerCase() !== S.saya);
   if (!target.length) { showToast(`Tidak ada pilihan yang perlu diubah menjadi ${status}.`, 'warning'); return; }
-  S.massal = { aksi: 'status', status, target };
+  S.massal = { aksi: 'ubah', jalan: (k) => dataService.updateKaryawan(k.id, { statusAktif: status }), hasil: `menjadi ${status}`, target };
   let teks = `${target.length} karyawan akan diubah menjadi ${status}.`;
   if (status === 'Nonaktif') {
     const keluar = new Set(target.map(k => k.email));
@@ -361,12 +368,29 @@ function bukaStatus(status) {
   bukaKonfirmasi(status === 'Aktif' ? 'Aktifkan Karyawan' : 'Nonaktifkan Karyawan', `${teks}\n\n${daftarNama(target)}`);
 }
 
-async function jalankanStatus() {
-  const { status, target } = S.massal, btn = $('btn-akun-lanjut'), gagal = [];
+// Pasang satu atasan untuk semua yang dipilih ('-' = kosongkan). Atasan itu sendiri dilewati.
+function bukaAtasan(nilai) {
+  const email = nilai === '-' ? '' : nilai;
+  const target = dipilih().filter(k => k.email !== email && (k.emailAtasan || '') !== email);
+  if (!target.length) { showToast('Tidak ada pilihan yang perlu diubah.', 'warning'); return; }
+  const nama = email ? peta().get(email)?.nama || email : '(tanpa atasan)';
+  S.massal = { aksi: 'ubah', jalan: (k) => dataService.updateKaryawan(k.id, { emailAtasan: email }), hasil: `beratasan ${nama}`, target };
+  bukaKonfirmasi('Atur Atasan', `Atasan ${target.length} karyawan akan diubah menjadi ${nama}.\n\n${daftarNama(target)}`);
+}
+
+function bukaTautan() {
+  const target = dipilih().filter(k => k.statusAktif === 'Aktif');
+  if (!target.length) { showToast('Pilih karyawan aktif dulu.', 'warning'); return; }
+  S.massal = { aksi: 'ubah', jalan: async (k) => { await dataService.kirimTautan(k.email); await new Promise(r => setTimeout(r, 2500)); }, hasil: 'dikirimi tautan password', target };
+  bukaKonfirmasi('Kirim Tautan Password', `${target.length} karyawan aktif akan dikirimi email berisi tautan untuk membuat password baru (berlaku 72 jam).\n\n${daftarNama(target)}`);
+}
+
+async function jalankanUbah() {
+  const { jalan, hasil, target } = S.massal, btn = $('btn-akun-lanjut'), gagal = [];
   setLoading(btn, true);
   $('btn-akun-batal').disabled = true;
   for (const k of target) {
-    try { await dataService.updateKaryawan(k.id, { statusAktif: status }); S.pilih.delete(k.email); }
+    try { await jalan(k); S.pilih.delete(k.email); }
     catch (ex) { gagal.push(`${k.nama}: ${ex.message}`); }
   }
   setLoading(btn, false, 'Lanjutkan');
@@ -374,7 +398,7 @@ async function jalankanStatus() {
   S.massal = null;
   if (!gagal.length) S.pilih.clear();
   closeModal('modal-admin-akun');
-  showToast(gagal.length ? `${gagal.length} gagal diubah. ${gagal[0]}` : `${target.length} karyawan menjadi ${status}.`, gagal.length ? 'error' : 'success');
+  showToast(gagal.length ? `${gagal.length} gagal. ${gagal[0]}` : `${target.length} karyawan ${hasil}.`, gagal.length ? 'error' : 'success');
   await muatKaryawan().catch(err => showToast('Gagal memuat: ' + err.message, 'error'));
 }
 
@@ -389,10 +413,10 @@ async function jalankanMassal() {
     $('akun-teks').textContent = `Memproses ${i + 1} dari ${target.length}: ${k.nama}. Jangan tutup halaman ini.`;
     try {
       const r = await dataService.aturAkun(k.email);
-      baris.push([k.nip, k.nama, k.email, r.password, r.hasil]);
+      baris.push([nrkTampil(k.nip), k.nama, k.email, r.password, r.hasil]);
     } catch (ex) {
       gagal++;
-      baris.push([k.nip, k.nama, k.email, '', 'GAGAL: ' + ex.message]);
+      baris.push([nrkTampil(k.nip), k.nama, k.email, '', 'GAGAL: ' + ex.message]);
     }
   }
   window.removeEventListener('beforeunload', cegahTutup);
@@ -440,7 +464,7 @@ export function initAdmin() {
   $('form-admin-karyawan')?.addEventListener('submit', simpanForm);
   $('btn-af-batal')?.addEventListener('click', () => closeModal('modal-admin-karyawan'));
   $('btn-akun-batal')?.addEventListener('click', () => closeModal('modal-admin-akun'));
-  $('btn-akun-lanjut')?.addEventListener('click', () => (!S.massal ? jalankanAkun() : S.massal.aksi === 'reset' ? jalankanMassal() : jalankanStatus()));
+  $('btn-akun-lanjut')?.addEventListener('click', () => (!S.massal ? jalankanAkun() : S.massal.aksi === 'reset' ? jalankanMassal() : jalankanUbah()));
   $('admin-tbody-karyawan')?.addEventListener('change', (e) => {
     const email = e.target.dataset.pilih;
     if (!email) return;
@@ -453,6 +477,11 @@ export function initAdmin() {
   });
   $('btn-pilih-nonaktif')?.addEventListener('click', () => bukaStatus('Nonaktif'));
   $('btn-pilih-aktif')?.addEventListener('click', () => bukaStatus('Aktif'));
+  $('admin-atasan-massal')?.addEventListener('change', (e) => {
+    if (e.target.value) bukaAtasan(e.target.value);
+    e.target.value = '';
+  });
+  $('btn-pilih-tautan')?.addEventListener('click', bukaTautan);
   $('btn-pilih-batal')?.addEventListener('click', () => { S.pilih.clear(); renderKaryawan(); });
   $('btn-admin-massal')?.addEventListener('click', bukaMassal);
   $('btn-massal-unduh')?.addEventListener('click', unduhCsv);

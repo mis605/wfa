@@ -2,7 +2,7 @@
 // SW.JS - Service Worker (PWA)
 // ============================================================
 
-const CACHE_NAME = 'absen-wfa-v4.1';
+const CACHE_NAME = 'absen-wfa-v5.2';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -13,7 +13,8 @@ const STATIC_ASSETS = [
   './js/utils.js',
   './js/admin.js',
   './js/app.js',
-  './js/supabase.min.js',
+  './js/api.js',
+  './js/sw-daftar.js',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -55,8 +56,8 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   
-  // Jangan cache request ke Supabase (auth & data)
-  if (url.hostname.endsWith('.supabase.co')) return;
+  // Jangan cache API (auth & data)
+  if (url.pathname.startsWith('/api/')) return;
   
   // Untuk asset lokal: Network-first dengan cache fallback agar update selalu diterima saat online
   if (url.origin === location.origin) {

@@ -9,7 +9,7 @@
 import { APP_CONFIG } from './config.js';
 import authService from './auth.js';
 import dataService from './data.js';
-import {
+import { nrkTampil,
   formatTanggal, formatJam, formatTanggalPendek,
   hitungDurasi, showToast, setLoading, getTodayString,
   escapeHtml, openModal, closeModal
@@ -118,6 +118,15 @@ async function initApp() {
   const companyEl = document.getElementById('company-name');
   if (companyEl) companyEl.textContent = APP_CONFIG.namaPerusahaan;
 
+  // Tautan dari email "atur password"; token dibuang dari address bar setelah dibaca
+  tokenReset = /^#reset=([0-9a-f]{64})$/.exec(window.location.hash)?.[1] || '';
+  if (tokenReset) {
+    history.replaceState(null, '', window.location.pathname);
+    showView('login');
+    bukaGantiPassword(true);
+    return;
+  }
+
   showView('loading');
   try {
     await authService.init();
@@ -158,6 +167,13 @@ async function loadUserSession() {
       return;
     }
 
+    // Akun baru / hasil reset MIS: server menolak apa pun sampai password diganti
+    if (authService.wajibGanti()) {
+      showView('login');
+      bukaGantiPassword(true);
+      return;
+    }
+
     // Menu Admin MIS hanya untuk superuser (hak sebenarnya dijaga database & Edge Function)
     state.isSuperuser = await dataService.isSuperuser().catch(() => false);
     document.getElementById('btn-menu-admin')?.classList.toggle('hidden', !state.isSuperuser);
@@ -172,9 +188,6 @@ async function loadUserSession() {
     document.querySelectorAll('.user-avatar, .greeting-avatar').forEach(el => {
       el.textContent = initials;
     });
-
-    // Akun baru / hasil reset MIS: wajib ganti password sebelum memakai aplikasi
-    if (authService.wajibGanti()) bukaGantiPassword(true);
 
     // NO.7 — Cek request yang ditolak sejak terakhir login (non-blocking)
     checkRejectedRequests().catch(err => console.warn('checkRejectedRequests failed silently:', err.message));
@@ -359,8 +372,9 @@ async function loadCalendar(offset = 0) {
       <div class="calendar-error-state">
         <p>⚠️ Gagal memuat kalender</p>
         <p style="font-size:0.8rem;margin-top:4px;">${escapeHtml(err.message)}</p>
-        <button class="btn-sm" onclick="loadCalendar()" style="margin-top:12px;">Coba Lagi</button>
+        <button class="btn-sm" data-muat-ulang style="margin-top:12px;">Coba Lagi</button>
       </div>`;
+    document.querySelector('[data-muat-ulang]')?.addEventListener('click', () => loadCalendar());
   }
 }
 
@@ -457,7 +471,7 @@ function openCalendarDetailModal(dateStr) {
           <div class="calendar-detail-item">
             <div class="calendar-detail-item__left">
               <strong>${escapeHtml(w.nama)}</strong>
-              <span style="color:var(--text-muted);font-size:0.72rem;font-family:var(--font-mono);">NIP: ${escapeHtml(w.nip)}</span>
+              <span style="color:var(--text-muted);font-size:0.72rem;font-family:var(--font-mono);">${nrkTampil(w.nip) && `NIP: ${escapeHtml(w.nip)}`}</span>
             </div>
             <div class="calendar-detail-item__right">
               <span class="tipe-badge tipe-badge--${tipeClass}">${w.tipe||'WFO'}</span>
@@ -476,7 +490,7 @@ function openCalendarDetailModal(dateStr) {
         <div class="calendar-detail-item">
           <div class="calendar-detail-item__left">
             <strong>${escapeHtml(w.nama)}</strong>
-            <span style="color:var(--text-muted);font-size:0.72rem;font-family:var(--font-mono);">NIP: ${escapeHtml(w.nip)}</span>
+            <span style="color:var(--text-muted);font-size:0.72rem;font-family:var(--font-mono);">${nrkTampil(w.nip) && `NIP: ${escapeHtml(w.nip)}`}</span>
           </div>
           <div class="calendar-detail-item__right">
             <span class="tipe-badge tipe-badge--${(w.tipe||'WFA').toLowerCase()}">${w.tipe}</span>
@@ -972,7 +986,7 @@ async function loadApprovalRequest(requestId, action) {
     state.currentApprovalRequest = req;
 
     document.getElementById('app-nama').textContent = req.nama;
-    document.getElementById('app-nip').textContent = req.nip;
+    document.getElementById('app-nip').textContent = nrkTampil(req.nip) || '-';
     document.getElementById('app-catatan-karyawan').textContent = req.catatanUser || '-';
 
     const tipeEl = document.getElementById('app-tipe');
@@ -1136,7 +1150,7 @@ function openFormAnggota(mode, item = null) {
   title.textContent = mode === 'edit' ? 'Edit Anggota Tim' : 'Tambah Anggota Tim';
   errEl.classList.add('hidden');
 
-  document.getElementById('form-nip').value = item?.nip || '';
+  document.getElementById('form-nip').value = nrkTampil(item?.nip);
   document.getElementById('form-nama').value = item?.nama || '';
   document.getElementById('form-email').value = item?.email || '';
   document.getElementById('form-jabatan').value = item?.jabatan || '';
@@ -1273,7 +1287,11 @@ async function konfirmasiHapusAnggota() {
 }
 
 // wajib = true: dari login pertama / reset MIS, tidak bisa dibatalkan
+let tokenReset = '';
 function bukaGantiPassword(wajib) {
+  const lama = document.getElementById('pw-lama');
+  lama.required = !tokenReset; // lewat tautan email tidak perlu password lama
+  lama.closest('.form-group').classList.toggle('hidden', !!tokenReset);
   document.getElementById('btn-batal-password').classList.toggle('hidden', wajib);
   document.getElementById('pw-judul').textContent = wajib ? 'Buat Password Baru' : 'Ganti Password';
   document.getElementById('pw-info-wajib').classList.toggle('hidden', !wajib);
@@ -1311,9 +1329,19 @@ function bindEvents() {
     }
     setLoading(btn, true);
     try {
-      await authService.gantiPassword(lama, baru);
-      tutupPw();
-      showToast('Password berhasil diganti.', 'success');
+      if (tokenReset) {
+        const { email } = await authService.pasangPassword(tokenReset, baru);
+        tokenReset = '';
+        document.getElementById('login-email').value = email;
+        tutupPw();
+        showToast('Password tersimpan. Silakan masuk.', 'success');
+      } else {
+        const dipaksa = authService.wajibGanti();
+        await authService.gantiPassword(lama, baru);
+        tutupPw();
+        showToast('Password berhasil diganti.', 'success');
+        if (dipaksa) await loadUserSession();
+      }
     } catch (err) {
       errEl.textContent = err.message;
       errEl.classList.remove('hidden');
@@ -1331,6 +1359,27 @@ function bindEvents() {
     e.currentTarget.setAttribute('aria-label', tampil ? 'Sembunyikan password' : 'Tampilkan password');
     document.getElementById('pw-eye').classList.toggle('hidden', tampil);
     document.getElementById('pw-eye-off').classList.toggle('hidden', !tampil);
+  });
+
+  document.getElementById('btn-lupa-password')?.addEventListener('click', async (e) => {
+    const email = document.getElementById('login-email');
+    const info = document.getElementById('login-info'), errEl = document.getElementById('login-error');
+    info.classList.add('hidden'); errEl.classList.add('hidden');
+    if (!email.value || !email.checkValidity()) {
+      errEl.textContent = 'Isi email kantor Anda dulu.'; errEl.classList.remove('hidden'); email.focus();
+      return;
+    }
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      await authService.lupaPassword(email.value);
+      info.textContent = 'Jika email terdaftar, tautan atur password sudah dikirim. Cek kotak masuk dan spam.';
+      info.classList.remove('hidden');
+    } catch (err) {
+      errEl.textContent = err.message; errEl.classList.remove('hidden');
+    } finally {
+      btn.disabled = false;
+    }
   });
 
   document.getElementById('form-login')?.addEventListener('submit', async (e) => {

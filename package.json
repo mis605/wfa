@@ -1,0 +1,14 @@
+{
+  "name": "wfa",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/api.test.mjs",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "backup": "wrangler d1 export wfa-db --remote --output=../backup/d1-$(date +%F-%H%M).sql"
+  },
+  "dependencies": {
+    "worker-mailer": "^1.3.1"
+  }
+}

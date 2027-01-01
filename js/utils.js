@@ -134,3 +134,6 @@ export {
   hitungDurasi, showToast, setLoading, getTodayString,
   escapeHtml, openModal, closeModal
 };
+
+// User tanpa NRK (dari TAC) disimpan dengan kunci internal "TAC-<id>"; di layar dikosongkan.
+export const nrkTampil = (n) => (String(n || '').startsWith('TAC-') ? '' : String(n || ''));

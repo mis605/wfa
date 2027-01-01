@@ -9,7 +9,7 @@ export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&a
 const bersih = (v) => String(v ?? '').trim().toLowerCase();
 
 const baris = (label, isi) => `<tr><td style="padding:8px;font-weight:bold;width:140px;vertical-align:top">${label}</td><td style="padding:8px">${isi}</td></tr>`;
-const bingkai = (judul, warna, isi) =>
+export const bingkai = (judul, warna, isi) =>
   `<div style="font-family:Segoe UI,sans-serif;max-width:600px;margin:auto;padding:20px;border:1px solid #e2e8f0;border-radius:8px">
 <h2 style="color:${warna};font-size:1.1rem;margin-top:0">${judul}</h2>${isi}
 <p style="font-size:.85rem;color:#718096;border-top:1px solid #e2e8f0;padding-top:12px">Email otomatis dari Sistem Absensi.</p></div>`;
@@ -26,7 +26,7 @@ export function susunPesan(jenis, p, { appUrl, cc = [] }) {
     tembusan = [...cc, k.email];
     html = bingkai(`Pemberitahuan pengajuan ${esc(tipe)}`, '#2b6cb0',
       `<p>Karyawan berikut mengajukan ${esc(tipe)} dan <strong>disetujui otomatis oleh sistem</strong>:</p>
-<table style="width:100%;border-collapse:collapse">${baris('Nama', esc(k.nama))}${baris('NRK', esc(k.nrk))}${baris('Tanggal', tanggal)}${baris('Alasan', esc(p.catatan_user || '-'))}</table>
+<table style="width:100%;border-collapse:collapse">${baris('Nama', esc(k.nama))}${/^TAC-/.test(k.nrk) ? '' : baris('NRK', esc(k.nrk))}${baris('Tanggal', tanggal)}${baris('Alasan', esc(p.catatan_user || '-'))}</table>
 <p>Jika setuju, tidak perlu melakukan apa pun. Untuk membatalkan:</p>
 <p><a href="${esc(`${appUrl}?action=reject&id=${p.id}`)}" style="display:inline-block;background:#c53030;color:#fff;padding:12px 24px;text-decoration:none;border-radius:6px;font-weight:bold">Batalkan / Tolak Pengajuan</a></p>
 <p style="font-size:.85rem">Masuk dengan akun aplikasi absensi Anda.</p>`);
@@ -50,7 +50,7 @@ export function susunPesan(jenis, p, { appUrl, cc = [] }) {
   };
 }
 
-async function tokenGraph(fetch, env) {
+export async function tokenGraph(fetch, env) {
   const r = await fetch(`https://login.microsoftonline.com/${env.GRAPH_TENANT_ID}/oauth2/v2.0/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -63,7 +63,7 @@ async function tokenGraph(fetch, env) {
   return (await r.json()).access_token;
 }
 
-async function kirimGraph(fetch, env, token, message) {
+export async function kirimGraph(fetch, env, token, message) {
   const r = await fetch(`https://graph.microsoft.com/v1.0/users/${encodeURIComponent(env.GRAPH_SENDER)}/sendMail`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
